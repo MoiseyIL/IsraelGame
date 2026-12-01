@@ -103,7 +103,7 @@ function wdGo(u,h,pt){S.wd=S.wd||[];const evac=u.men<=1;
     :T3(`${h.call}, я Кобра-6. Прикрыть отход ${u.call}. Приём.`,`${h.call}, כאן צפע. לחפות על נסיגת ${u.call}. עבור.`,`${h.call}, this is Cobra-6. Cover ${u.call}'s withdrawal. Over.`));
   S.wd.push({uid:u.id,hid:h.id,tx:pt.x,ty:pt.y,ph:evac?'pick':'cover',evac,t0:S.t,fireT:0,prev:h.lastOrd||null});h.wdHelp=1;
   const dx=h.x-u.x,dy=h.y-u.y,d=Math.hypot(dx,dy)||1,r=evac?0:Math.min(40,d);orderExec(h,{kind:'move',x:u.x+dx/d*r,y:u.y+dy/d*r,quiet:true,wd:1});h.ftMode='push';h.ftT=S.t;h.ftSaid=1;
-  say(h,evac?T3(`Я ${h.call}. Принял, идём за ${u.call}.`,`כאן ${h.call}. רות, יוצאים לאסוף את ${u.call}.`,`This is ${h.call}. Roger, going for ${u.call}.`):T3(`Я ${h.call}. Принял, прикрываем ${u.call}.`,`כאן ${h.call}. רות, מחפים על ${u.call}.`,`This is ${h.call}. Roger, covering ${u.call}.`),[],{known:'st'});}
+  say(h,evac?T3(`Я ${h.call}. Принял, идём за ${u.call}.`,`כאן ${h.call}. רות, יוצאים לאסוף את ${u.call}.`,`This is ${h.call}. Roger, going for ${u.call}.`):T3(`Я ${h.call}. Принял, прикрываем ${u.call}.`,`כאן ${h.call}. רות, מחפים על ${u.call}.`,`This is ${h.call}. Roger, covering ${u.call}.`),[],{known:'st',pr:-1});}
 function wdTick(dt){const L=S.wd;if(!L||!L.length)return;
   for(const W of L.slice()){const u=U_(W.uid),h=U_(W.hid);const end=()=>{L.splice(L.indexOf(W),1);if(h)h.wdHelp=0;if(u)u.wdHide=0;};
     if(!u||!h){end();continue;}
