@@ -32,7 +32,7 @@ function hpInit(A){const H=S.hp={plan:pickPlan(),t0:S.t,iso:{},hunts:0};const O=
 function hpVia(c){const H=S.hp;if(!H||!H.via||c.viaDone)return null;if(Math.hypot(c.x-H.via.x,c.y-H.via.y)<45){c.viaDone=1;return null;}return H.via;}
 // returns the groups busy with hunting or with the plan; the race logic leaves them alone
 function hunterCommand(A,free){const SP=new Set();if(!S.obj)return SP;const T=tacOf();
-  if(!S.hp){if(S.t-T0<8||!A.some(e=>e.role==='carrier'))return SP;hpInit(A);}const H=S.hp;
+  if(!S.hp){if(S.t-T0<8||!A.some(e=>e.role==='carrier'))return SP;if(S.cplan)hpInitClaude(A);else hpInit(A);}const H=S.hp;
   for(const e of A){
     if(e.role==='ambush'){SP.add(e);
       // sprung long ago, or nobody came for 7 minutes: it becomes a hunter of whoever it fought, or moves its trap to the route we take now
@@ -40,6 +40,7 @@ function hunterCommand(A,free){const SP=new Set();if(!S.obj)return SP;const T=ta
       else if(!e.sprung&&S.t-(e.ambT||(e.ambT=S.t))>420&&free(e)){const k=ekList(240).sort((a,b)=>b.t-a.t)[0];const site=trapSite(k);if(site&&site.n!==e.ambB){armyGoTo(e,site.cx,site.cy,'ambush');e.ambB=site.n;}e.ambT=S.t;}}
     else if(e.role==='bait'){SP.add(e);if(e.cont.length&&!e.baitRun&&e.baitBack){e.baitRun=S.t;armyGoTo(e,e.baitBack.x,e.baitBack.y,'bait');}
       else if(e.baitRun&&S.t-e.baitRun>90&&free(e)){e.role='';}}
+    else if(e.role==='post'){SP.add(e);if(S.t-(e.postT||0)>480&&!e.cont.length)e.role='';} // Claude's overwatch post: held for 8 minutes
     else if(e.role==='feint'){SP.add(e);if(H.via&&A.some(c=>c.role==='carrier'&&c.viaDone)&&S.t-(e.feT||(e.feT=S.t))>240)e.role='';}
     else if(e.role==='hunt'){const k=(S.ek||{})[e.huntU];
       if(!k||S.t-k.t>150||S.t-e.huntT>300){e.role='';e.huntU=null;continue;} // lost the scent
@@ -53,12 +54,12 @@ function hunterCommand(A,free){const SP=new Set();if(!S.obj)return SP;const T=ta
   for(const k of K){if(A.some(e=>e.role==='hunt'&&e.huntU===k.id))continue;
     const iso=!K.some(o=>o!==k&&Math.hypot(o.x-k.x,o.y-k.y)<180),weak=k.men<=4||(k.sup||0)>60,open=!k.b;
     const sc=(iso?2:0)+(weak?2:0)+(open?1:0)+(k.veh?1:0)+(T.droneHunt&&k.src==='uav'?1:0)+(habit>=3?1:0);
-    if(sc>=(T.huntMin||2)&&(!best||sc>best.sc))best={k,sc};}
+    if(sc>=(H.huntMin||T.huntMin||2)&&(!best||sc>best.sc))best={k,sc};}
   if(!best)return SP;const k=best.k;
   const pool=A.filter(e=>free(e)&&!SP.has(e)&&e.role!=='carrier'&&e.role!=='defuse'&&e.men>=e.max*.5&&Math.hypot(e.x-k.x,e.y-k.y)<520)
-    .sort((a,b)=>Math.hypot(a.x-k.x,a.y-k.y)-Math.hypot(b.x-k.x,b.y-k.y));
-  let men=0;const team=[];for(const e of pool){team.push(e);men+=e.men;if(men>=k.men*(T.huntSup||1.6)||team.length>=3)break;}
-  if(!team.length||men<k.men*(T.huntSup||1.6))return SP; // not enough men to win this fight: wait for a better chance
+    .sort((a,b)=>(b.hunterPref?1:0)-(a.hunterPref?1:0)||Math.hypot(a.x-k.x,a.y-k.y)-Math.hypot(b.x-k.x,b.y-k.y));
+  const sup=H.huntSup||T.huntSup||1.6;let men=0;const team=[];for(const e of pool){team.push(e);men+=e.men;if(men>=k.men*sup||team.length>=3)break;}
+  if(!team.length||men<k.men*sup)return SP; // not enough men to win this fight: wait for a better chance
   const p=k.b?BN(k.b):null,tx=p?p.cx:k.x,ty=p?p.cy:k.y;
   // from different sides: each group comes from its own side, the second and third swing wider (a pincer)
   team.forEach((e,i)=>{const a=Math.atan2(e.y-ty,e.x-tx)+[0,1.1,-1.1][i];const r=p?28:55;armyGoTo(e,tx+Math.cos(a)*r,ty+Math.sin(a)*r,'hunt');e.huntU=k.id;e.huntT=S.t;e.huntGo=S.t;SP.add(e);});

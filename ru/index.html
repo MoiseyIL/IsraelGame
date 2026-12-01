@@ -83,6 +83,11 @@ button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 #crit .cbar i{display:block;height:100%;background:#ff8f8f}
 #crit .cleft{font-size:11px;color:#ffb3b3;margin-top:4px}
 #units>.crit{box-shadow:inset 0 0 0 2px #e22626}
+#cpOv{position:absolute;left:8px;right:8px;top:8px;z-index:7;background:#1b2430;border:2px solid #6aa8e0;border-radius:8px;padding:10px 12px;color:#fff;box-shadow:0 6px 22px rgba(0,0,0,.55)}
+#cpOv[hidden]{display:none}
+#cpOv b{font-family:var(--f-head);letter-spacing:.06em;text-transform:uppercase;font-size:12px;color:#9cd0ff}
+#cpOv div{margin:6px 0 8px;font-size:14px}
+#cpOv button{min-height:40px;font:inherit;font-weight:700;border-radius:6px;border:1px solid #9cd0ff;background:transparent;color:#fff;padding:6px 12px;cursor:pointer}
 .msg .note{font-size:11px;color:var(--mute);margin-top:3px}
 .msg.live .txt::after{content:"▌";color:var(--amber)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
@@ -1336,7 +1341,7 @@ const ourMen=sel=>sel.reduce((s,t)=>s+(TUX(t).men||0),0);
 const ourPow=sel=>sel.reduce((s,t)=>s+chPower(t,null,true),0),enPow=o=>Math.round(enemyOrder(o).reduce((s,t)=>s+chPower(t,chTr(t,dlv(o).tr))*enGroupMen(o,t)/ENU[t].men,0));
 const enMen=o=>enemyOrder(o).reduce((s,t)=>s+enGroupMen(o,t),0);
 function newMissionState(o){const st=newState({seed:o.seed,diff:o.diff,dens:o.dens,sel:o.sel});
-  st.mission=true;st.nation=o.nation||'ru';st.side=o.side||'il';st.critPause=o.critPause!==false;st.train=false;st.city.g=3;st.opName=['Миссия','משימה','Mission'];st.traps={};st.ieds=[];st.decoy=0;st.alarm=true;st.alarmT0=0;st.mob=true;st.mobK=0;
+  st.mission=true;st.nation=o.nation||'ru';st.side=o.side||'il';st.critPause=o.critPause!==false;st.cmdr=o.cmdr==='claude'?'claude':'ai';CPLAN={st:'off'};st.train=false;st.city.g=3;st.opName=['Миссия','משימה','Mission'];st.traps={};st.ieds=[];st.decoy=0;st.alarm=true;st.alarmT0=0;st.mob=true;st.mobK=0;
   const O=nearFree(M.avx[0],M.avy[0])||[M.cx/NG|0,M.cy/NG|0];const ox=O[0]*NG+NG/2,oy=O[1]*NG+NG/2;st.obj={x:ox,y:oy};
   // both start lines at the same distance from the objective and out of town (a line of teams 200 m wide, two rows deep)
   const clear=(y,dir)=>[-130,-65,0,65,130].every(dx=>[0,40*dir,-30*dir].every(dy=>!inTown(ox+dx,y+dy)&&!blockOf(ox+dx,y+dy)));
@@ -1357,7 +1362,8 @@ function armyGoTo(e,x,y,role){const p=nearFree(x,y);if(!p)return;e.mode='amove';
 function strongpoint(e){const b=BL.filter(b=>!S.destroyed[b.n]&&!S.enemies.some(o=>o!==e&&!o.gone&&o.bld===b.n)).reduce((a,b)=>!a||Math.hypot(b.cx-e.x,b.cy-e.y)<Math.hypot(a.cx-e.x,a.cy-e.y)?b:a,null);
   if(b&&Math.hypot(b.cx-e.x,b.cy-e.y)<70){e.bld=b.n;e.x=b.cx;e.y=b.cy;}e.mode='hold';e.holdT=S.t;}
 function ringPoints(n,r0,r1,side){const O=S.obj,out=[];for(let i=0;i<n;i++){const a=(side<0?Math.PI:0)+(-.9+1.8*(i+.5)/n)*Math.PI/2-Math.PI/2*(side<0?-1:1);const r=r0+(r1-r0)*((i*37)%10)/10;out.push([O.x+Math.cos(a)*r,O.y+Math.sin(a)*r*(side<0?1:1)]);}return out;}
-function armyCommand(){const O=S.obj;let A=alive().filter(e=>e.kind==='army'&&e.mode!=='withdraw');if(!A.length)return;const U=infs().filter(u=>u.men>0);
+function armyCommand(){if(CPLAN.st==='wait')return; /* Claude is still thinking out the plan */
+  const O=S.obj;let A=alive().filter(e=>e.kind==='army'&&e.mode!=='withdraw');if(!A.length)return;const U=infs().filter(u=>u.men>0);
   const free=e=>!e.cont.length&&e.mode!=='plant'&&e.mode!=='defuse';
   const nearO=e=>Math.hypot(e.x-O.x,e.y-O.y);
   // our charge is ticking: everyone converges, the sappers defuse
@@ -1472,6 +1478,7 @@ function missionDebrief(){const tot=S.enemies.filter(e=>e.kind==='army').reduce(
   const rows=[[T3('Противник: потери','אויב: אבדות','Enemy losses'),`${S.stats.ek} / ${tot}`],[T3('Противник отошёл','אויב נסוג','Enemy withdrew'),S.enWithdrawn||0],[T3('Наши погибшие','הרוגים שלנו','Our killed'),S.stats.kia],[T3('Наши раненые','פצועים שלנו','Our wounded'),S.stats.wia],[T3('Мирные: ранены / погибли','אזרחים: פצועים / הרוגים','Civilians: wounded / killed'),`${S.civW.length} / ${S.civDead}`]];
   $('#dStat').innerHTML='';rows.forEach(([a,b])=>{const x=document.createElement('span');x.textContent=a;const y=document.createElement('b');y.textContent=b;$('#dStat').append(x,y);});
   $('#dNote').textContent=T3(`Силы противника: ${S.enOrder.map(t=>L2(ENU[t].n)).join(', ')}.`,`כוחות האויב: ${S.enOrder.map(t=>L2(ENU[t].n)).join(', ')}.`,`Enemy forces: ${S.enOrder.map(t=>L2(ENU[t].n)).join(', ')}.`);
+  {const cn=cplanNote();if(cn)$('#dNote').textContent+=' '+cn;}
   $('#debrief').hidden=false;$('#bEnd').hidden=true;}
 function missionStartRadio(){const O=S.obj;hq(T3(`Всем станциям сети «Кобра», я Кобра-6. Миссия — начало. Задача: установить заряд на объекте в квадрате ${cell(O.x,O.y)} и удержать до подрыва. Противник идёт с севера с той же задачей. Приём.`,`כל התחנות ברשת «צפע», כאן צפע. המשימה מתחילה. המטרה: להציב מטען ביעד במשבצת ${cell(O.x,O.y)} ולהחזיק עד הפיצוץ. האויב מגיע מצפון עם אותה משימה. עבור.`,`All stations on the Cobra net, this is Cobra-6. Mission begins. Task: plant a charge at the objective in grid ${cell(O.x,O.y)} and hold it until detonation. The enemy is coming from the north with the same task. Over.`));
   infs().forEach(u=>say(u,T3(`Кобра-6, я ${u.call}. На исходной, к выдвижению готов. Приём.`,`צפע, כאן ${u.call}. בנקודת היציאה, מוכן לתנועה. עבור.`,`Cobra-6, this is ${u.call}. At the start line, ready to move. Over.`),[posChip(u)],{known:'full'}));
@@ -1504,6 +1511,7 @@ function showMission(){const sel=MS.sel,h=[];const ord=enemyOrder(MS);
   h.push(`<div class="trow"><span>${T3('Вы играете за','אתם משחקים בשביל','You play for')}</span><span class="seg2">${SIDES.map(([k,n])=>`<button data-side="${k}"${MS.side===k?' class="on"':''}>${esc(L2(n))}</button>`).join('')}</span></div>`);
   h.push(`<div class="trow"><span>${T3('Противник','אויב','Opponent')}</span><span class="seg2">${NATIONS.map(([k,n,ok])=>`<button data-nat="${k}"${MS.nation===k?' class="on"':''}${ok&&!(k===MS.side)?'':' disabled'}>${esc(L2(n))}</button>`).join('')}</span></div>`);
   h.push(`<div class="trow"><span>${T3('Сложность','קושי','Difficulty')}</span><span class="seg2">${DIFF.map((d,i)=>`<button data-md="${i}"${MS.diff===i?' class="on"':''}>${L2(d)}</button>`).join('')}</span></div>`);
+  h.push(`<div class="trow"><span>${T3('Командир противника','מפקד האויב','Enemy commander')}</span><span class="seg2">${[['ai',T3('ИИ игры','הבינה של המשחק',"Game AI")],['claude','Claude']].map(([v,n])=>`<button data-cmd="${v}"${(MS.cmdr||'ai')===v?' class="on"':''}>${n}</button>`).join('')}</span></div>`+((MS.cmdr==='claude')?`<p class="meta">${T3('Claude продумывает замысел противника при старте миссии: только в артефакте на claude.ai, при первом разе спросит разрешение и расходует ваш лимит Claude. Пока он думает (до минуты), игра на паузе. Если Claude недоступен — играет ИИ игры. Замысел откроется в итогах боя.','Claude מתכנן את תוכנית האויב בתחילת המשימה: רק בארטיפקט ב־claude.ai, בפעם הראשונה יבקש אישור ומשתמש במכסת Claude שלכם. בזמן שהוא חושב (עד דקה) המשחק מושהה. אם Claude לא זמין — משחקת הבינה של המשחק. התוכנית תיחשף בסיכום.','Claude works out the enemy plan when the mission starts: only in the artifact on claude.ai; the first time it asks permission, and it uses your Claude allowance. While it thinks (up to a minute) the game is paused. If Claude is unavailable, the game AI plays. The plan is revealed in the debrief.')}</p>`:''));
   h.push(`<div class="trow"><span>${T3('Пауза на запросах','השהיה בבקשות','Pause on requests')}</span><span class="seg2">${[[1,T3('Вкл','פועל','On')],[0,T3('Выкл','כבוי','Off')]].map(([v,n])=>`<button data-cpz="${v}"${(MS.critPause!==false)===!!v?' class="on"':''}>${n}</button>`).join('')}</span></div>`);
   h.push(`<div class="trow"><span>${T3('Застройка','בנייה','Density')}</span><span class="seg2">${Object.keys(DENS).map(k=>`<button data-mdn="${k}"${MS.dens===k?' class="on"':''}>${L2(DENS[k])}</button>`).join('')}</span></div>`);
   if(!M.classic)h.push(`<div class="tprev"><img id="tPrev" alt=""><div><b>${T3('Местность','שטח','Terrain')}:</b> ${esc(L2(TOWNL[M.type]))}<br><small>${T3('объект — в центре, мы — с юга, противник — с севера','היעד במרכז, אנחנו מדרום, האויב מצפון','objective in the center, we come from the south, the enemy from the north')}</small></div></div>`);
@@ -1534,6 +1542,7 @@ function showMission(){const sel=MS.sel,h=[];const ord=enemyOrder(MS);
   d.querySelectorAll('[data-nat]').forEach(b=>b.onclick=()=>{if(b.disabled||MS.nation===b.dataset.nat)return;MS.nation=b.dataset.nat;ch(false);});
   d.querySelectorAll('[data-mdn]').forEach(b=>b.onclick=()=>{MS.dens=b.dataset.mdn;ch(true);});
   d.querySelectorAll('[data-cpz]').forEach(b=>b.onclick=()=>{MS.critPause=b.dataset.cpz==='1';ch(false);});
+  d.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{MS.cmdr=b.dataset.cmd;ch(false);});
   // another side: its own units; Ukraine does not fight Ukraine
   d.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{const v=b.dataset.side;if(MS.side===v)return;MS.side=v;MS.sel=v==='ua'?['ua_kord','ua_sso','ua_mech','ua_eng']:['ym','eg','gol','yh'];if(MS.nation===v)MS.nation='ru';ch(false);});
   d.querySelectorAll('[data-madd]').forEach(b=>b.onclick=()=>{MS.sel.push(b.dataset.madd);ch(false);});
@@ -1573,7 +1582,7 @@ function hpInit(A){const H=S.hp={plan:pickPlan(),t0:S.t,iso:{},hunts:0};const O=
 function hpVia(c){const H=S.hp;if(!H||!H.via||c.viaDone)return null;if(Math.hypot(c.x-H.via.x,c.y-H.via.y)<45){c.viaDone=1;return null;}return H.via;}
 // returns the groups busy with hunting or with the plan; the race logic leaves them alone
 function hunterCommand(A,free){const SP=new Set();if(!S.obj)return SP;const T=tacOf();
-  if(!S.hp){if(S.t-T0<8||!A.some(e=>e.role==='carrier'))return SP;hpInit(A);}const H=S.hp;
+  if(!S.hp){if(S.t-T0<8||!A.some(e=>e.role==='carrier'))return SP;if(S.cplan)hpInitClaude(A);else hpInit(A);}const H=S.hp;
   for(const e of A){
     if(e.role==='ambush'){SP.add(e);
       // sprung long ago, or nobody came for 7 minutes: it becomes a hunter of whoever it fought, or moves its trap to the route we take now
@@ -1581,6 +1590,7 @@ function hunterCommand(A,free){const SP=new Set();if(!S.obj)return SP;const T=ta
       else if(!e.sprung&&S.t-(e.ambT||(e.ambT=S.t))>420&&free(e)){const k=ekList(240).sort((a,b)=>b.t-a.t)[0];const site=trapSite(k);if(site&&site.n!==e.ambB){armyGoTo(e,site.cx,site.cy,'ambush');e.ambB=site.n;}e.ambT=S.t;}}
     else if(e.role==='bait'){SP.add(e);if(e.cont.length&&!e.baitRun&&e.baitBack){e.baitRun=S.t;armyGoTo(e,e.baitBack.x,e.baitBack.y,'bait');}
       else if(e.baitRun&&S.t-e.baitRun>90&&free(e)){e.role='';}}
+    else if(e.role==='post'){SP.add(e);if(S.t-(e.postT||0)>480&&!e.cont.length)e.role='';} // Claude's overwatch post: held for 8 minutes
     else if(e.role==='feint'){SP.add(e);if(H.via&&A.some(c=>c.role==='carrier'&&c.viaDone)&&S.t-(e.feT||(e.feT=S.t))>240)e.role='';}
     else if(e.role==='hunt'){const k=(S.ek||{})[e.huntU];
       if(!k||S.t-k.t>150||S.t-e.huntT>300){e.role='';e.huntU=null;continue;} // lost the scent
@@ -1594,18 +1604,83 @@ function hunterCommand(A,free){const SP=new Set();if(!S.obj)return SP;const T=ta
   for(const k of K){if(A.some(e=>e.role==='hunt'&&e.huntU===k.id))continue;
     const iso=!K.some(o=>o!==k&&Math.hypot(o.x-k.x,o.y-k.y)<180),weak=k.men<=4||(k.sup||0)>60,open=!k.b;
     const sc=(iso?2:0)+(weak?2:0)+(open?1:0)+(k.veh?1:0)+(T.droneHunt&&k.src==='uav'?1:0)+(habit>=3?1:0);
-    if(sc>=(T.huntMin||2)&&(!best||sc>best.sc))best={k,sc};}
+    if(sc>=(H.huntMin||T.huntMin||2)&&(!best||sc>best.sc))best={k,sc};}
   if(!best)return SP;const k=best.k;
   const pool=A.filter(e=>free(e)&&!SP.has(e)&&e.role!=='carrier'&&e.role!=='defuse'&&e.men>=e.max*.5&&Math.hypot(e.x-k.x,e.y-k.y)<520)
-    .sort((a,b)=>Math.hypot(a.x-k.x,a.y-k.y)-Math.hypot(b.x-k.x,b.y-k.y));
-  let men=0;const team=[];for(const e of pool){team.push(e);men+=e.men;if(men>=k.men*(T.huntSup||1.6)||team.length>=3)break;}
-  if(!team.length||men<k.men*(T.huntSup||1.6))return SP; // not enough men to win this fight: wait for a better chance
+    .sort((a,b)=>(b.hunterPref?1:0)-(a.hunterPref?1:0)||Math.hypot(a.x-k.x,a.y-k.y)-Math.hypot(b.x-k.x,b.y-k.y));
+  const sup=H.huntSup||T.huntSup||1.6;let men=0;const team=[];for(const e of pool){team.push(e);men+=e.men;if(men>=k.men*sup||team.length>=3)break;}
+  if(!team.length||men<k.men*sup)return SP; // not enough men to win this fight: wait for a better chance
   const p=k.b?BN(k.b):null,tx=p?p.cx:k.x,ty=p?p.cy:k.y;
   // from different sides: each group comes from its own side, the second and third swing wider (a pincer)
   team.forEach((e,i)=>{const a=Math.atan2(e.y-ty,e.x-tx)+[0,1.1,-1.1][i];const r=p?28:55;armyGoTo(e,tx+Math.cos(a)*r,ty+Math.sin(a)*r,'hunt');e.huntU=k.id;e.huntT=S.t;e.huntGo=S.t;SP.add(e);});
   H.hunts++;
   if(team.length>=2&&Math.random()<.4)say(INTEL(),T3(`Кобра-6, я Разведка. Перехват: противник стягивает несколько групп к квадрату ${cell(tx,ty)}. Приём.`,`צפע, כאן מודיעין. יירוט: האויב מרכז כמה חוליות לעבר משבצת ${cell(tx,ty)}. עבור.`,`Cobra-6, this is Intel. Intercept: the enemy is moving several groups towards grid ${cell(tx,ty)}. Over.`),[],{urgent:true});
   return SP;}
+/* ---------- Claude as the enemy commander (missions; only in the artifact on claude.ai) ---------- */
+// On "Start mission" — the player's own click — the page asks Claude once for the enemy's battle plan: who carries the
+// charge and by which route, where an ambush lies silent, where a feint makes noise, who is the bait, who hunts and how
+// boldly. The hunter engine (06n) then fights the battle by that plan. While Claude thinks the game stays paused; the
+// player can skip and play the game's own AI. The plan is secret until the debrief. Everything Claude sends is checked:
+// unknown groups or buildings are ignored, and anything missing falls back to the game's own choices.
+var CPLAN={st:'off'};
+const CP_TASKS=['carrier','ambush','bait','feint','overwatch','hunter','reserve','escort'];
+function cpRel(x,y){const O=S.obj;return[Math.round((x-O.x)/5)*5,Math.round((y-O.y)/5)*5];}
+function cplanPrompt(){const O=S.obj,A=S.enemies.filter(e=>e.kind==='army'),N=NAT_S(),lang=HE?'Hebrew':EN?'English':'Russian';
+  const me=cpRel(S.enBase.x,S.enBase.y),them=cpRel(S.ourBase.x,S.ourBase.y);
+  const bl=BL.filter(b=>!S.destroyed[b.n]).map(b=>({b,d:Math.hypot(b.cx-O.x,b.cy-O.y),r:Math.abs((b.cx-S.ourBase.x)*(O.y-S.ourBase.y)-(b.cy-S.ourBase.y)*(O.x-S.ourBase.x))/(Math.hypot(O.x-S.ourBase.x,O.y-S.ourBase.y)||1)}))
+    .filter(o=>o.d<260||o.r<70&&Math.hypot(o.b.cx-S.ourBase.x,o.b.cy-S.ourBase.y)<Math.hypot(O.x-S.ourBase.x,O.y-S.ourBase.y)).sort((a,b)=>a.d-b.d).slice(0,45)
+    .map(o=>{const [x,y]=cpRel(o.b.cx,o.b.cy);return`${o.b.n}:(${x},${y})`;}).join(' ');
+  const grp=A.map(e=>{const R=ENU[e.rt],c=CH[e.rt]||[];return`${e.id}: ${L2(R.n)}, ${e.men} men, fire ${c[0]}, resilience ${c[1]}, stealth ${c[2]}, speed ${c[3]}, assault ${c[4]}, recon ${c[6]}${e.veh?', VEHICLES (fast, vulnerable while riding)':''}${e.sap?', SAPPERS (plant in 40 s)':''}`;}).join('\n');
+  const opp=infs().map(u=>`${L2(TUX(u.tt).n)} (${u.men})`).join(', ');
+  return`You command the enemy force in a tactical night battle game: ${L2(N.gen)}. Plan the battle so the enemy is clever, non-linear and wants to destroy the opponent, not just race. Your plan is secret from the player.
+MAP (meters; x grows east, y grows SOUTH; the OBJECTIVE is at (0,0)): your start (${me[0]},${me[1]}); the opponent starts at (${them[0]},${them[1]}) and will come from there. Buildings near the objective and along the opponent's likely route, as number:(x,y): ${bl}
+RULES: whoever plants a charge at the objective and holds it 5 minutes wins (planting takes 60 s, sappers 40 s; impossible while an opponent team is within 70 m of the objective). Destroying or driving off all opponent teams also wins. Teams inside buildings are hidden from drones and fight better. Each side has one reconnaissance drone that sees streets, not inside buildings. The opponent is one team per your group, an elite modern infantry company: ${opp}.
+YOUR DOCTRINE: ${L2(tacTxt())}
+YOUR GROUPS:
+${grp}
+TASKS you can give (one per group): carrier (exactly one group; it plants the charge), ambush (needs "building": hide silent inside, open fire only at close range; best beside the opponent's route), bait (shows itself near the ambush building and falls back past it when fired on), feint (needs "side": east or west; makes noise on that flank to draw the opponent), overwatch (needs "building": holds it and fires), hunter (stays free and attacks any opponent team seen alone, battered or in the open), reserve (held back, joins later), escort (moves with the carrier).
+Reply with ONLY a JSON object like:
+{"intent":"two short sentences in ${lang}: your idea of the battle","carrierRoute":"direct|east|west","huntAggression":"low|medium|high","tasks":[{"group":"a0","task":"carrier"},{"group":"a1","task":"ambush","building":53},{"group":"a2","task":"feint","side":"east"}]}`;}
+function cplanFail(why){CPLAN={st:'failed',why};S.cplan=null;cpOverlay();}
+async function cplanRequest(){CPLAN={st:'wait',t0:performance.now()};S.cplan=null;cpOverlay();
+  let sample=null;try{sample=window.claude&&window.claude.use?await window.claude.use('sample'):null;}catch(e){sample=null;}
+  if(CPLAN.st!=='wait')return;if(!sample){cplanFail('unavailable');return;}
+  const ctl=new AbortController();CPLAN.ctl=ctl;
+  try{const plan=await sample.json(cplanPrompt(),{signal:ctl.signal,cache:false});if(CPLAN.st!=='wait')return;cplanApply(plan);}
+  catch(e){if(CPLAN.st==='wait')cplanFail((e&&e.code)||'error');}}
+// check and keep only what makes sense
+function cplanApply(p){const A=S.enemies.filter(e=>e.kind==='army'),ids=new Set(A.map(e=>e.id)),bOk=n=>Number.isInteger(n)&&n>=1&&n<=BL.length&&!S.destroyed[n];
+  const out={intent:String((p&&p.intent)||'').slice(0,400),route:['east','west','direct'].includes(p&&p.carrierRoute)?p.carrierRoute:'direct',aggr:['low','medium','high'].includes(p&&p.huntAggression)?p.huntAggression:'medium',tasks:{}};
+  let carriers=0;for(const t of (p&&Array.isArray(p.tasks)?p.tasks:[])){const g=String(t&&t.group||''),k=String(t&&t.task||'');if(!ids.has(g)||!CP_TASKS.includes(k)||out.tasks[g])continue;
+    const b=Number(t.building);if((k==='ambush'||k==='overwatch')&&!bOk(b))continue;if(k==='carrier'){if(carriers)continue;carriers++;}
+    out.tasks[g]={task:k,b:bOk(b)?b:0,side:t.side==='east'||t.side==='west'?t.side:(Math.random()<.5?'east':'west')};}
+  S.cplan=out;CPLAN={st:'ready'};cpOverlay();}
+function cplanSkip(){if(CPLAN.ctl)try{CPLAN.ctl.abort();}catch(e){}cplanFail('skipped');}
+// the "thinking" card over the map
+function cpOverlay(){let el=document.getElementById('cpOv');if(!el){el=document.createElement('div');el.id='cpOv';$('#mapwrap').appendChild(el);}
+  if(CPLAN.st!=='wait'){el.hidden=true;el.innerHTML='';return;}el.hidden=false;
+  el.innerHTML=`<b>${esc(T3('Командир противника — Claude','מפקד האויב — Claude','Enemy commander — Claude'))}</b><div>${esc(T3('Обдумывает замысел боя… Игра на паузе.','חושב על תוכנית הקרב… המשחק מושהה.','Thinking out the battle plan… The game is paused.'))} <span id="cpSec"></span></div><button id="cpSkip">${esc(T3('Играть без Claude','לשחק בלי Claude','Play without Claude'))}</button>`;
+  $('#cpSkip').onclick=cplanSkip;}
+function cplanTick(){if(CPLAN.st!=='wait')return;if(S.speed>0){S.speed=0;setSpeedUI();}const s=document.getElementById('cpSec');if(s)s.textContent=Math.round((performance.now()-CPLAN.t0)/1000)+' '+T3('с','ש׳','s');}
+// what the debrief says about the enemy commander
+function cplanNote(){if(S.cmdr!=='claude')return'';if(S.cplan)return T3(`Командир противника — Claude. Его замысел: ${S.cplan.intent||'—'}`,`מפקד האויב — Claude. התוכנית שלו: ${S.cplan.intent||'—'}`,`Enemy commander — Claude. Its plan: ${S.cplan.intent||'—'}`);
+  return T3(`Командир противника — ИИ игры (Claude ${CPLAN.why==='skipped'?'пропущен':'недоступен'}).`,`מפקד האויב — הבינה של המשחק (Claude ${CPLAN.why==='skipped'?'דולג':'לא זמין'}).`,`Enemy commander — the game's AI (Claude ${CPLAN.why==='skipped'?'skipped':'unavailable'}).`);}
+// the plan in the hunter's hands (called once, when the race has named a carrier)
+function hpInitClaude(A){const P=S.cplan,O=S.obj,H=S.hp={plan:'claude',t0:S.t,iso:{},hunts:0};
+  H.huntMin={low:3,medium:2,high:2}[P.aggr];H.huntSup={low:1.8,medium:1.5,high:1.2}[P.aggr];
+  const dx=S.enBase.x-O.x,dy=S.enBase.y-O.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
+  const sideP=(side,r,fw)=>{let px=-uy,py=ux;if((side==='east')!==(px>0)){px=-px;py=-py;}return{x:O.x+px*r+ux*fw,y:O.y+py*r+uy*fw};};
+  if(P.route!=='direct')H.via=sideP(P.route,150,60);
+  let amb=null;
+  for(const e of A){const t=P.tasks[e.id];if(!t)continue;
+    if(t.task==='carrier'&&e.role!=='carrier'){const old=A.find(x=>x.role==='carrier');if(old)old.role='';e.role='carrier';}
+    else if(t.task==='ambush'){const B=BN(t.b);armyGoTo(e,B.cx,B.cy,'ambush');e.ambB=t.b;amb=amb||B;}
+    else if(t.task==='overwatch'){const B=BN(t.b);armyGoTo(e,B.cx,B.cy,'post');e.postB=t.b;e.postT=S.t;}
+    else if(t.task==='feint'){const p=sideP(t.side,150,40);armyGoTo(e,p.x,p.y,'feint');}
+    else if(t.task==='hunter'){e.hunterPref=1;if(e.role==='carrier')e.role='';}}
+  for(const e of A){const t=P.tasks[e.id];if(!t||t.task!=='bait')continue;const B=amb;if(!B){continue;}
+    const vx=S.ourBase.x-B.cx,vy=S.ourBase.y-B.cy,vl=Math.hypot(vx,vy)||1;e.baitP={x:B.cx+vx/vl*70,y:B.cy+vy/vl*70};e.baitBack={x:B.cx-vx/vl*90,y:B.cy-vy/vl*90};armyGoTo(e,e.baitP.x,e.baitP.y,'bait');}
+  if(!A.some(e=>e.role==='carrier')){const c=A.find(e=>!['ambush','bait','feint','post'].includes(e.role));if(c)c.role='carrier';}}
 function setBriefHead(){setBriefBody();if(S.mission){missionBrief();return;}if(S.train){const c=codeTxt(S.city.seed),dn=L2(DIFF[S.diff||0]);$('#bTitle').textContent=HE?'מבצע אימון':(EN?("Training operation"):('Тренировочная операция'));$('#bMeta').textContent=HE?`קוד ${c} · פלוגת «צפע» · קושי: ${dn} · תחילה 02:00 · שחר 05:30`:(EN?(`Code ${c} · Cobra company · difficulty: ${dn.toLowerCase()} · start 02:00 · dawn 05:30`):(`Код ${c} · рота «Кобра» · сложность: ${dn.toLowerCase()} · начало 02:00 · рассвет 05:30`));$('#dTitle').textContent=HE?`סיכום אימון · ${c}`:(EN?(`Training debrief · ${c}`):(`Итоги тренировки · ${c}`));return;}
   const n=L2(S.opName||['Решет','רשת',"Reshet"]);
   $('#bTitle').textContent=HE?`פקודת מבצע: «${n}»`:(EN?(`Operation order: Operation ${n}`):(`Боевой приказ: операция «${n}»`));
@@ -3020,7 +3095,7 @@ $('#bHelp').onclick=()=>{if(S.started&&!S.over){S.speed=0;setSpeedUI();}$('#bGo'
 $('#bNew').onclick=()=>{$('#bNew').hidden=true;$('#bAgain').onclick();};
 $('#bEnd').onclick=()=>{$('#brief').hidden=true;endGame('manual');};
 $('#bGo').onclick=()=>{$('#brief').hidden=true;$('#bNew').hidden=true;initAudio();if(AC&&AC.state==='suspended')AC.resume();try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{});}catch(e){}
-  if(!S.started){S.started=true;S.speed=0;if(S.mission){missionStartRadio();setSpeedUI();return;}
+  if(!S.started){S.started=true;S.speed=0;if(S.mission){missionStartRadio();setSpeedUI();if(S.cmdr==='claude')cplanRequest();return;}
     hq((HE?(`כל התחנות ברשת «צפע», כאן צפע. מבצע «${L2(S.opName)}» — מתחילים. שקט ברשת. דווחו מוכנות. עבור.`):((EN?(`All stations on the Cobra net, this is Cobra-6. Operation ${L2(S.opName)} — commence. Maintain radio silence. Report ready. Over.`):(`Всем станциям сети «Кобра», я Кобра-6. Операция «${L2(S.opName)}» — начало. Соблюдать тишину в эфире. Доложить готовность. Приём.`)))));
     infs().forEach(u=>say(u,(HE?(`צפע, כאן ${u.call}. בנק״כ «ארז», מוכן לתנועה. עבור.`):((EN?(`Cobra-6, this is ${u.call}. At staging area "Cedar", ready to move. Over.`):(`Кобра-6, я ${u.call}. На ТС «Кедр», к выдвижению готов. Приём.`)))),[posChip(u)],{known:'full'}));
     say(U_('ya'),(HE?('צפע, כאן זיק. באוויר, שוהה דרומית לעיר. עבור.'):((EN?("Cobra-6, this is Hawk. Airborne, orbiting south of the town. Over."):('Кобра-6, я Ястреб. В воздухе, барражирую южнее города. Приём.')))));
@@ -3037,7 +3112,7 @@ function frame(now){const rdt=Math.min(.1,(now-last)/1000);last=now;
   if(S.started&&!S.over&&S.speed===0&&S.mission)pauseThink(rdt);else pauseReset();
   if(S.started&&!S.over&&S.speed>0){S.acc+=rdt*(S.mission?RATE/2:RATE)*S.speed;let n=0;while(S.acc>=1&&n<240&&!S.over){tick(1);S.acc-=1;n++;}}
   if($('#brief').hidden&&$('#camp').hidden)radioStep(rdt);
-  if(S.started)critTick(rdt); // the radio waits while the order or the HQ screen is open
+  if(S.started){critTick(rdt);cplanTick();} // the radio waits while the order or the HQ screen is open
   if(now-lastSave>10000){lastSave=now;saveGame();}
   if(S.started&&!S.over&&S.speed>0)dbLog(false);
   if(S.alarm&&!S.alarmKnown&&S.log.some(m=>m.urgent)){S.alarmKnown=true;updObj();}
@@ -3062,7 +3137,7 @@ async function start(data){
   if(S.truth)$('#truthPill').hidden=false;
   resize();dirty=true;requestAnimationFrame(frame);}
 window.claude?.hot?.snapshot?.(()=>({S}));
-window.__kp={get S(){return S;},crit:()=>CRIT,critAns:i=>{const r=CRIT[0];if(r)critAnswer(r,i==null?r.def:i);},critTick:t=>critTick(t),get C(){return C;},trial:o=>{setCity(o.seed,o.dens,true);return newState(o);},mtrial:o=>{setCity(o.seed,o.dens,true);return newMissionState(o);},chk:(x,y)=>({town:inTown(x,y),blk:!!blockOf(x,y),free:navFree(Math.floor(x/NG),Math.floor(y/NG))}),M:()=>M,tick:dt=>tick(dt),radioStep,BL:()=>BL,DEB:()=>DEB,toS:(x,y)=>toS(x,y),center:(x,y,s)=>centerOn(x,y,s||clamp(cw/W*2,minS(),maxS())),say:(u,t,o)=>say(u,t,[],o||{})};
+window.__kp={get S(){return S;},cplan:()=>({st:CPLAN.st,why:CPLAN.why,plan:S.cplan,prompt:S.mission&&S.obj?cplanPrompt():''}),crit:()=>CRIT,critAns:i=>{const r=CRIT[0];if(r)critAnswer(r,i==null?r.def:i);},critTick:t=>critTick(t),get C(){return C;},trial:o=>{setCity(o.seed,o.dens,true);return newState(o);},mtrial:o=>{setCity(o.seed,o.dens,true);return newMissionState(o);},chk:(x,y)=>({town:inTown(x,y),blk:!!blockOf(x,y),free:navFree(Math.floor(x/NG),Math.floor(y/NG))}),M:()=>M,tick:dt=>tick(dt),radioStep,BL:()=>BL,DEB:()=>DEB,toS:(x,y)=>toS(x,y),center:(x,y,s)=>centerOn(x,y,s||clamp(cw/W*2,minS(),maxS())),say:(u,t,o)=>say(u,t,[],o||{})};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 })();
 </script>
