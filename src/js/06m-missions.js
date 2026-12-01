@@ -269,7 +269,7 @@ function missionTick(dt){if(S.t>=S.aiT){S.aiT=S.t+8;armyCommand();}armyTick(dt);
 function missionEnd(why){S.over=true;clearSave();S.speed=0;S.radio.q=[];setSpeedUI();S.endWhy=why;UI.target=null;updTarget();closeSheet();
   if(!S.mres)S.mres=why==='wiped'?'lose':why==='manual'?'lose':'draw';
   S.result=S.mres==='win'?(why==='mclear'?T3('Победа: противник уничтожен или отошёл','ניצחון: האויב הושמד או נסוג','Victory: the enemy was destroyed or withdrew'):T3('Победа: наш заряд сработал','ניצחון: המטען שלנו התפוצץ','Victory: our charge detonated')):S.mres==='lose'?(why==='mlose'?T3('Поражение: сработал заряд противника','תבוסה: מטען האויב התפוצץ','Defeat: the enemy charge detonated'):T3('Поражение: группы потеряли боеспособность','תבוסה: הצוותים איבדו כשירות','Defeat: our teams are combat ineffective')):T3('Ничья: время вышло','תיקו: הזמן נגמר','Draw: time ran out');
-  missionDebrief();dbLog(true);}
+  missionDebrief();dbLog(true);setTimeout(()=>dbLog(true),5000);} /* the log is written by itself when the battle ends; once more in 5 s in case the first write did not get through */
 function missionDebrief(){const tot=S.enemies.filter(e=>e.kind==='army').reduce((s,e)=>s+(e.max||0),0);
   $('#dTitle').textContent=T3('Итоги миссии','סיכום משימה','Mission debrief');
   $('#dMeta').textContent=`${T3('код','קוד','code')} ${codeTxt(S.city.seed)} · ${fmt(S.t)}`;$('#dRes').textContent=S.result;
