@@ -19,12 +19,16 @@ const JR_MAX=2500;
 function jrAdd(m){const J=(S.jr=S.jr||[]);J.push([m.t,m.from,m.text,m.eid||'']);if(J.length>JR_MAX)J.splice(0,J.length-JR_MAX);}
 function jrText(){const L=[];const mode=S.mission?T3('Миссия','משימה','Mission'):S.train?T3('Тренировка','אימון','Training'):T3('Кампания','מערכה','Campaign');
   L.push(`Project: End of Terror — ${T3('журнал боя','יומן קרב','battle journal')}`);
-  L.push(`${mode} · ${T3('код','קוד','code')} ${S.city&&S.city.seed} · ${T3('застройка','בנייה','density')} ${S.city&&S.city.dens}${S.diff!=null?' · '+T3('сложность','קושי','difficulty')+' '+S.diff:''} · ${T3('время','שעה','time')} ${fmt(S.t)}${S.result?' · '+S.result:''}`);L.push('');
+  L.push(`${mode} · ${T3('код','קוד','code')} ${S.city&&S.city.seed} · ${T3('застройка','בנייה','density')} ${S.city&&S.city.dens}${S.diff!=null?' · '+T3('сложность','קושי','difficulty')+' '+S.diff:''} · ${T3('время','שעה','time')} ${fmt(S.t)}${S.result?' · '+S.result:''}`);
+  // who commanded the enemy (Claude's plan itself only after the battle)
+  if(S.mission)L.push(S.cmdr==='claude'?(S.over?cplanNote():T3('Командир противника — Claude (замысел откроется после боя).','מפקד האויב — Claude (התוכנית תיחשף אחרי הקרב).','Enemy commander — Claude (the plan is revealed after the battle).')):T3('Командир противника — ИИ игры.','מפקד האויב — הבינה של המשחק.','Enemy commander — the game AI.'));
+  L.push('');
   for(const [t,f,x,e] of (S.jr||[]))L.push(`[${fmt(t)}] ${f}: ${x}${e?`  {${e}}`:''}`);
   // service data for analysing the game: where everyone really was at the moment of saving
   L.push('');L.push(T3('--- служебные данные (для разбора, в игре не видны) ---','--- נתונים טכניים (לניתוח, לא נראים במשחק) ---','--- service data (for analysis, not shown in the game) ---'));
+  if(S.mission)L.push(`enemy plan: ${S.hp?S.hp.plan:'-'}; hunts ${S.hp?S.hp.hunts:0}${S.cplan?'; claude: '+JSON.stringify(S.cplan):''}${S.siege?'; siege go '+(S.siege.go?fmt(S.siege.go):'-'):''}`);
   for(const u of infs())L.push(`${u.call}: ${cell(u.x,u.y)} (${Math.round(u.x)},${Math.round(u.y)}) ${u.st} ${u.men}/${u.wounded} ${T3('БК','תחמ׳','ammo')} ${Math.round(u.ammo)}%${u.inB?' bld '+u.inB:''}`);
-  for(const e of S.enemies){const no=S.tg&&S.tg.by[e.id]?' #'+S.tg.by[e.id].no:'';L.push(`{${e.id}}${no} ${e.kind}${e.rt?'/'+e.rt:''} ${e.gone||e.men<=0?'×':''}${e.men}/${e.max||''} ${cell(e.x,e.y)} (${Math.round(e.x)},${Math.round(e.y)}) ${e.mode||''}${e.bld?' bld '+e.bld:''}${e.roof?' roof':''}`);}
+  for(const e of S.enemies){const no=S.tg&&S.tg.by[e.id]?' #'+S.tg.by[e.id].no:'';L.push(`{${e.id}}${no} ${e.kind}${e.rt?'/'+e.rt:''} ${e.gone||e.men<=0?'×':''}${e.men}/${e.max||''} ${cell(e.x,e.y)} (${Math.round(e.x)},${Math.round(e.y)}) ${e.mode||''}${e.role?' '+e.role:''}${e.bld?' bld '+e.bld:''}${e.roof?' roof':''}${e.sprung?' ambush-sprung':''}`);}
   return L.join('\n');}
 function openJournal(){dbLog(true);const was=S.speed;if(S.started&&!S.over){S.speed=0;setSpeedUI();}
   let el=$('#jr');if(!el){el=document.createElement('div');el.id='jr';el.className='ov';document.body.appendChild(el);}
