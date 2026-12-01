@@ -121,7 +121,7 @@ function wdTick(dt){const L=S.wd;if(!L||!L.length)return;
     else if(W.ph==='pick'){if(Math.hypot(h.x-u.x,h.y-u.y)<25){W.ph='go';h.wounded+=u.wounded;u.wounded=0;u.wdHide=S.t+600;
         orderExec(h,{kind:'retreat',x:W.tx,y:W.ty,plain:true,quiet:true,wd:1});
         say(h,T3(`Кобра-6, я ${h.call}. Раненых ${u.call} забрали, отходим: ${placeTxt(W.tx,W.ty)}.`,`צפע, כאן ${h.call}. אספנו את הפצועים של ${u.call}, נסוגים: ${placeTxt(W.tx,W.ty)}.`,`Cobra-6, this is ${h.call}. We have ${u.call}'s wounded, withdrawing: ${placeTxt(W.tx,W.ty)}.`),[],{urgent:true,known:'st'});}
-      else if(S.t-W.t0>420)end();}
+      else if(S.t-W.t0>240){end();if(u.men+u.wounded>0)wdAsk(u,{x:W.tx,y:W.ty,auto:true});}} /* the helper is stuck in a fight elsewhere: ask again */
     else if(W.ph==='go'){if(W.evac){u.x=h.x+4;u.y=h.y+4;S.marks.own[u.id]={x:u.x,y:u.y};} // carried along
       const who=W.evac?h:u,at=Math.hypot(who.x-W.tx,who.y-W.ty)<35||who.st==='hold';
       if(at||S.t-W.t0>600){end();
