@@ -3,9 +3,9 @@
 // Milkor MGL); mk — a marksman or sniper. The weapon names in ARMS come from open sources; the counts are game conventions.
 const KIT={
   // ours. Infantry platoons: Tavor X95, Negev, Matador; snipers in each company
-  gol:{mg:2,rk:3,gl:0,mk:1},tz:{mg:2,rk:3,gl:0,mk:1},gv:{mg:2,rk:3,gl:0,mk:1},nh:{mg:2,rk:3,gl:0,mk:1},kf:{mg:2,rk:3,gl:0,mk:1},
-  sgol:{mg:1,rk:1,gl:0,mk:1},stz:{mg:1,rk:1,gl:0,mk:1},sgv:{mg:1,rk:1,gl:0,mk:1},snh:{mg:1,rk:1,gl:0,mk:1},
-  eg:{mg:1,rk:1,gl:0,mk:1},mg:{mg:1,rk:0,gl:0,mk:1},dv:{mg:0,rk:0,gl:0,mk:0},ym:{mg:0,rk:0,gl:0,mk:1},yh:{mg:1,rk:0,gl:0,mk:0},
+  gol:{mg:2,rk:3,gl:2,mk:1},tz:{mg:2,rk:3,gl:2,mk:1},gv:{mg:2,rk:3,gl:2,mk:1},nh:{mg:2,rk:3,gl:2,mk:1},kf:{mg:2,rk:3,gl:2,mk:1},
+  sgol:{mg:1,rk:1,gl:1,mk:1},stz:{mg:1,rk:1,gl:1,mk:1},sgv:{mg:1,rk:1,gl:1,mk:1},snh:{mg:1,rk:1,gl:1,mk:1},
+  eg:{mg:1,rk:1,gl:1,mk:1},mg:{mg:1,rk:0,gl:0,mk:1},dv:{mg:0,rk:0,gl:0,mk:0},ym:{mg:0,rk:0,gl:0,mk:1},yh:{mg:1,rk:0,gl:0,mk:0},
   csq:{mg:1,rk:1,gl:0,mk:0}, // campaign squads Cobra-1/2 (8 men)
   // Russia: AK-74M, PKP/PKM or RPK-74M, RPG-7, GP-25/30 under the barrel, SVD
   msv:{mg:2,rk:4,gl:3,mk:1},vdv:{mg:2,rk:4,gl:3,mk:1},mp:{mg:2,rk:4,gl:3,mk:1},shturm:{mg:2,rk:4,gl:3,mk:1},
@@ -19,8 +19,8 @@ const KIT={
   ins3:{mg:1,rk:1,gl:0,mk:0},ins:{mg:0,rk:0,gl:0,mk:0}};
 // named weapons, only where open sources name them
 const ARMS={
-  idf:['Tavor X95, Negev, «Матадор»','Tavor X95, נגב, «מטאדור»','Tavor X95, Negev, Matador'],
-  idfr:['Tavor X95, Negev','Tavor X95, נגב','Tavor X95, Negev'],
+  idf:['Tavor X95, Negev, M203, «Матадор»','Tavor X95, נגב, M203, «מטאדור»','Tavor X95, Negev, M203, Matador'],
+  idfr:['Tavor X95, Negev, M203','Tavor X95, נגב, M203','Tavor X95, Negev, M203'],
   ru:['АК-74М, ПКП/ПКМ или РПК-74М, РПГ-7, ГП-25/30, СВД','AK-74M, PKP/PKM או RPK-74M, RPG-7, GP-25/30, SVD','AK-74M, PKP/PKM or RPK-74M, RPG-7, GP-25/30, SVD'],
   ru2:['АК-74М, ПКП/ПКМ или РПК-74М, РПГ-7, ГП-25/30','AK-74M, PKP/PKM או RPK-74M, RPG-7, GP-25/30','AK-74M, PKP/PKM or RPK-74M, RPG-7, GP-25/30'],
   za:['R4, SS-77, Milkor MGL','R4, SS-77, Milkor MGL','R4, SS-77, Milkor MGL'],

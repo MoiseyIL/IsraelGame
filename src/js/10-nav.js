@@ -21,7 +21,7 @@ let AV=null;const AVC={};
 function avoidMask(list){const key=list.map(a=>Math.round(a.x)+':'+Math.round(a.y)+':'+(a.bld||0)+':'+a.r).join('|');if(AVC[key])return AVC[key];const m=new Uint8Array(NW*NH);
   for(const a of list){const R=a.r,t={x:a.x,y:a.y,bld:a.bld||0,mode:a.bld?'defend':'x',mv:false};const x0=Math.max(0,Math.floor((a.x-R)/NG)),x1=Math.min(NW-1,Math.floor((a.x+R)/NG)),y0=Math.max(0,Math.floor((a.y-R)/NG)),y1=Math.min(NH-1,Math.floor((a.y+R)/NG));
     for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){if(NAV[cy*NW+cx])continue;const px=(cx+.5)*NG,py=(cy+.5)*NG;if(Math.hypot(px-a.x,py-a.y)>R)continue;if(Math.hypot(px-a.x,py-a.y)<35||losPtE(px,py,t))m[cy*NW+cx]=1;}}
-  AVC[key]=m;return m;}
+  if(Object.keys(AVC).length>=40)for(const k in AVC)delete AVC[k];AVC[key]=m;return m;}
 function blockOf(x,y){for(const k of BLOCKS)if(x>=k.x0-1&&x<=k.x1+1&&y>=k.y0-1&&y<=k.y1+1)return k;return null;}
 function openPt(x,y,ox,oy){if(navFree(Math.floor(x/NG),Math.floor(y/NG)))return[x,y];const k=blockOf(x,y);if(!k)return[x,y];
   let px=clamp(ox,k.x0,k.x1),py=clamp(oy,k.y0,k.y1);if(px>k.x0&&px<k.x1&&py>k.y0&&py<k.y1){const dl=px-k.x0,dr=k.x1-px,dt=py-k.y0,db=k.y1-py,m=Math.min(dl,dr,dt,db);if(m===dl)px=k.x0;else if(m===dr)px=k.x1;else if(m===dt)py=k.y0;else py=k.y1;}

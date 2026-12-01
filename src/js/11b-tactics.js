@@ -92,7 +92,7 @@ function wdAsk(u,a,k,quiet){const H=wdHelpers(u),pt={x:a.x,y:a.y},evac=u.men<=1;
     if(quiet){Object.assign(r,{from:u.call,uid:u.id,text:txt});critPush(r);}else critSay(u,txt,r);return;}
   const r=critReq({key:'wd'+u.id,def:auto&&evac?(H.length>1?2:1):0,valid:()=>u.men+u.wounded>0&&h.men>1,btns:[
     {t:evac?T3(`${h.call} забирает`,`${h.call} מפנה`,`${h.call} picks them up`):T3(`${h.call} прикрывает`,`${h.call} מחפה`,`${h.call} covers`),fn:()=>wdGo(u,h,pt)},
-    ...(H.length>1?[{t:T3('Другой отряд','צוות אחר','Another team'),fn:()=>wdAsk(Object.assign(u),a,k+1,true)}]:[]),
+    ...(H.length>1?[{t:T3('Другой отряд','צוות אחר','Another team'),fn:()=>wdAsk(u,a,k+1,true)}]:[]),
     {t:evac?T3('Вызвать Ангела','להזעיק ינשוף','Call Angel'):T3('Без прикрытия','בלי חיפוי','No cover'),fn:evac?()=>angelTo(u):self}]});
   const txt=evac?T3(`Кобра-6, я ${u.call}. Сами не выйдем: в строю ${u.men}, раненых ${u.wounded}. Прошу эвакуацию, может забрать ${h.call}. Приём.`,`צפע, כאן ${u.call}. לא נצא לבד: כשירים ${u.men}, פצועים ${u.wounded}. מבקשים פינוי, ${h.call} יכול לאסוף. עבור.`,`Cobra-6, this is ${u.call}. We can't get out: ${u.men} fit, ${u.wounded} wounded. Request evacuation, ${h.call} can pick us up. Over.`)
     :T3(`Кобра-6, я ${u.call}. Сами не оторвёмся: в строю ${u.men}, раненых ${u.wounded}. Прошу прикрыть отход, ближе всех ${h.call}. Приём.`,`צפע, כאן ${u.call}. לא נתנתק לבד: כשירים ${u.men}, פצועים ${u.wounded}. מבקשים חיפוי לנסיגה, הכי קרוב ${h.call}. עבור.`,`Cobra-6, this is ${u.call}. We can't break off alone: ${u.men} fit, ${u.wounded} wounded. Request cover to withdraw, nearest is ${h.call}. Over.`);
