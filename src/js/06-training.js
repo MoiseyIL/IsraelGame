@@ -11,6 +11,7 @@ const TU={
   pub:['Спецподразделение полиции Израиля по борьбе с террором, в составе пограничной полиции, создано в 1974 году. Штурм зданий, освобождение заложников, задержание разыскиваемых.','היחידה המשטרתית ללוחמה בטרור, חלק ממשמר הגבול, הוקמה ב-1974. פריצה למבנים, חילוץ בני ערובה, מעצר מבוקשים.',"Israel Police counter-terrorism unit, part of the Border Police, founded in 1974. Building assaults, hostage rescue, arrests of wanted suspects."],
   gm:['Штурмовая группа, оружие с глушителями. Чаще всех берёт живыми.','צוות הסתערות, נשק עם משתיקים. לוכד בחיים יותר מכולם.',"Assault team with suppressed weapons. Takes suspects alive more often than anyone."],src:'https://en.wikipedia.org/wiki/Yamam'},
  dv:{c:'sf',n:['Дувдеван','דובדבן',"Duvdevan"],sh:['Дв','דב',"Dv"],men:8,uc:true,veh:true,
+  gmM:['Быстрая группа на машине: подъезжает, спешивается у противника или у объекта. Против армии маскировка под местных не работает.','צוות מהיר ברכב: מגיע, יורד ליד האויב או ליד היעד. מול צבא ההסוואה כמקומיים לא עובדת.','Fast team in a car: drives up, dismounts near the enemy or the objective. Against an army the local disguise does not work.'],
   pub:['Подразделение мистаарвим бригады коммандос «Оз»: бойцы действуют под видом местных жителей и задерживают разыскиваемых на Западном берегу.','יחידת מסתערבים בחטיבת הקומנדו «עוז»: הלוחמים פועלים בהסוואה של תושבים מקומיים ועוצרים מבוקשים ביהודה ושומרון.',"Mista'arvim unit of the Oz Commando Brigade: soldiers operate disguised as local residents and arrest wanted suspects in the West Bank."],
   gm:['Под видом местных, на гражданской машине. Наблюдатели почти не замечают.','בהסוואה של מקומיים, ברכב אזרחי. תצפיתנים כמעט לא מבחינים בהם.',"Disguised as locals, in a civilian car. Lookouts almost never notice them."],src:'https://en.wikipedia.org/wiki/Duvdevan_Unit'},
  mg:{c:'sf',n:['Маглан','מגלן',"Maglan"],sh:['Мг','מג',"Mg"],men:6,optic:true,atgm:4,
@@ -66,9 +67,9 @@ function utu(){if(UTU)return UTU;UTU={};for(const k in CHS){const B=TU[CHS[k]],R
   UTU[k]=Object.assign({},B,{n:R.n,cs:UA_CS[k],sh:UA_SH[k],men:R.men,gm:R.gm,pub:R.pub,src:R.src,uc:false,dr:3,veh:!!R.veh,vehN:R.vehN,frame:CHS[k]});}return UTU;}
 const TUX=t=>TU[t]||utu()[t];
 const SIDES=[['il',['Израиль','ישראל','Israel']],['ua',['Украина','אוקראינה','Ukraine']]];
-const ABIL=t=>{const T=TUX(t),a=[];
+const ABIL=(t,mis)=>{const T=TUX(t),a=[]; /* mis: the mission catalog — no civilian car, no disguise */
   a.push(HE?`${T.men} לוחמים`:(EN?(`${T.men} soldiers`):(`${T.men} бойцов`)));a.push(T.loud?(HE?'בלי משתיקים':(EN?("no suppressors"):('без глушителей'))):(HE?'משתיקים':(EN?("suppressors"):('глушители'))));
-  if(T.veh)a.push(T.vehN?L2(T.vehN):HE?'רכב אזרחי':(EN?("civilian car"):('гражданская машина')));if(T.sap)a.push(HE?'פירוק מטענים':(EN?("mine clearing"):('разминирование')));
+  if(T.veh)a.push(T.vehN?L2(T.vehN):mis?T3('машина','רכב','car'):HE?'רכב אזרחי':(EN?("civilian car"):('гражданская машина')));if(T.sap)a.push(HE?'פירוק מטענים':(EN?("mine clearing"):('разминирование')));
   if(T.atgm)a.push(HE?`טילים מונחים: ${T.atgm}`:(EN?(`guided missiles: ${T.atgm}`):(`управляемых ракет: ${T.atgm}`)));if(T.optic)a.push(HE?'אופטיקה רחוקה':(EN?("long-range optics"):('дальняя оптика')));
   if(T.ask)a.push(HE?'תחקור תושבים':(EN?("questioning residents"):('опрос жителей')));if(T.cp)a.push(HE?'מחסום':(EN?("checkpoint"):('блокпост')));if(T.amb)a.push(HE?'מארבים':(EN?("ambushes"):('засады')));
   a.push(HE?`רחפנים: ${T.dr??3}`:(EN?(`drones: ${T.dr??3}`):(`дронов: ${T.dr??3}`)));return a.join(' · ');};
