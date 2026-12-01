@@ -83,6 +83,10 @@ button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 #crit .cbar i{display:block;height:100%;background:#ff8f8f}
 #crit .cleft{font-size:11px;color:#ffb3b3;margin-top:4px}
 #units>.crit{box-shadow:inset 0 0 0 2px #e22626}
+#toasts{position:absolute;left:8px;right:8px;bottom:8px;z-index:5;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.toast{pointer-events:auto;background:rgba(58,36,8,.94);border-left:4px solid #e9a21a;border-radius:6px;padding:8px 10px;color:#ffe9c8;font-size:14px;line-height:1.3;box-shadow:0 4px 14px rgba(0,0,0,.45);transition:opacity .5s}
+.toast b{color:#ffc56b;font-family:var(--f-head);letter-spacing:.06em;text-transform:uppercase;font-size:12px}
+.toast.out{opacity:0}
 #cpOv{position:absolute;left:8px;right:8px;top:8px;z-index:7;background:#1b2430;border:2px solid #6aa8e0;border-radius:8px;padding:10px 12px;color:#fff;box-shadow:0 6px 22px rgba(0,0,0,.55)}
 #cpOv[hidden]{display:none}
 #cpOv b{font-family:var(--f-head);letter-spacing:.06em;text-transform:uppercase;font-size:12px;color:#9cd0ff}
@@ -1733,14 +1737,16 @@ function say(u,text,chips,o){o=o||{};chips=(chips||[]).filter(c=>c.k!=='pos'&&!(
   if(o.known&&u.id&&!u.men&&u.type==='inf'){const uu=U_(u.id);if(uu)u=uu;}if(S.mission)text=text.replace(/боевиков/g,'солдат противника').replace(/מחבלים/g,'חיילי אויב').replace(/מחבל/g,'חייל אויב');const m={from:u.call,uid:u.id||null,eid:o.eid||'',qt:S.t,text,note:o.note||'',chips:chips||[],urgent:!!o.urgent,act:o.act||null,kobj:o.kobj||null,pid:o.pid||0,ek:o.ek||0,det:o.det||0,arr:!!o.arr,crit:o.crit||null};
   if(o.known&&u.type==='inf')m.known=o.known==='full'?{men:u.men,wounded:u.wounded,ammo:Math.round(u.ammo/10)*10,st:stLabel(u),full:true}:{st:stLabel(u)};
   if(S.radio.q.some(x=>x.uid&&x.uid===m.uid&&x.text===m.text))return; // the same message already waiting
-  m.front=!!o.front;m.pr=o.pr!=null?o.pr:o.front?-1:m.urgent?0:o.noSpot?2:3; /* an answer to the commander's call comes at once */qPut(m);}
+  m.front=!!o.front;m.pr=o.pr!=null?o.pr:o.front?-1:m.urgent?0:o.noSpot?2:3; /* an answer to the commander's call comes at once */
+  if(o.ack){deliverHidden(m);return;} /* a plain "Roger": the journal only, not the air */
+  qPut(m);}
 // higher precedence goes first, the same precedence in order of arrival
 const prOf=x=>x.pr!=null?x.pr:x.front?-1:x.urgent?0:x.out?1:3;
 // a team's own messages keep their order (a later urgent one never overtakes an earlier one of the same team)
 function qPut(m){const q=S.radio.q,p=prOf(m);let i=q.findIndex(x=>prOf(x)>p);if(i<0)i=q.length;
   if(m.uid&&!m.front){let last=-1; /* only a team's short answer to an order skips its own older reports */q.forEach((x,k)=>{if(x.uid===m.uid)last=k;});if(i<=last)i=last+1;}q.splice(i,0,m);}
 // the commander breaks in: his transmissions go first, ahead of everything waiting (the order reaches the team at once)
-function hq(text,act){qPut({from:(HE?('צפע'):((EN?("Cobra-6"):('Кобра-6')))),out:true,text,act,chips:[],pr:-2});}
+function hq(text,act){const m={from:(HE?('צפע'):((EN?("Cobra-6"):('Кобра-6')))),out:true,text,act,chips:[],pr:-2};if(act){deliverHidden(m);return;}qPut(m);} /* an order takes effect at once and goes to the journal; general broadcasts stay on the air */
 function posChip(u){return{k:'pos',uid:u.id,x:u.x,y:u.y,label:(HE?(`${u.sh} ← ${cell(u.x,u.y)}${(bldAt(u.x,u.y,45)?' · מבנה '+bldAt(u.x,u.y,45).n:'')}`):((EN?(`${u.sh} → ${cell(u.x,u.y)}${(bldAt(u.x,u.y,45)?' · bldg '+bldAt(u.x,u.y,45).n:'')}`):(`${u.sh} → ${cell(u.x,u.y)}${(bldAt(u.x,u.y,45)?' · зд. '+bldAt(u.x,u.y,45).n:'')}`))))};}
 function bChip(n,k){return{k,b:n,label:(HE?(`${{hos:'אויב',unk:'לא מזוהים',civ:'אזרחים',tun:'מנהרה',ied:'מטען'}[k]}: מבנה ${n}`):((EN?(`${{hos:'enemy',unk:'unidentified',civ:'civilians',tun:'tunnel',ied:'IED'}[k]}: bldg ${n}`):(`${{hos:'противник',unk:'неопознанные',civ:'мирные',tun:'подземный ход',ied:'СВУ'}[k]}: зд. ${n}`))))};}
 function ptChip(e){return{k:'hos',x:e.x+(Math.random()-.5)*30,y:e.y+(Math.random()-.5)*30,n:cnt(e.men),label:(HE?(`אויב: ${cell(e.x,e.y)}`):((EN?(`enemy: ${cell(e.x,e.y)}`):(`противник: ${cell(e.x,e.y)}`))))};}
@@ -1752,9 +1758,13 @@ function deliverText(m){m.t=S.t;const live=liveEl;
   m.id=S.nid++;S.log.push(m);if(S.log.length>220)S.log.shift();jrAdd(m);
   if(m.known&&m.uid){const k=S.known[m.uid];k.st=m.known.st;if(m.known.full){k.men=m.known.men;k.wounded=m.known.wounded;k.ammo=m.known.ammo;k.t=m.t;}}
   if(m.kobj)S.kobj[m.kobj[0]]=m.kobj[1];if(m.pid)S.pidT[m.pid]=m.t;if(m.ek)S.kek=(S.kek||0)+m.ek;if(m.det)S.kdet=(S.kdet||0)+m.det;
-  if(m.act)doAct(m.act);
+  if(m.act)doAct(m.act);toastMsg(m);
   const nb=nearBottom(),el=msgEl(m);if(live&&live.parentNode)logEl.insertBefore(el,live);else logEl.appendChild(el);if(nb)logEl.scrollTop=logEl.scrollHeight;
   updUnits();updObj();dirty=true;}
+// orders and plain answers: they happen at once and are kept in the battle journal, but not shown in the radio feed
+function deliverHidden(m){m.t=S.t;m.hidden=true;m.id=S.nid++;S.log.push(m);if(S.log.length>220)S.log.shift();jrAdd(m);
+  if(m.known&&m.uid){const k=S.known[m.uid];k.st=m.known.st;if(m.known.full){k.men=m.known.men;k.wounded=m.known.wounded;k.ammo=m.known.ammo;k.t=m.t;}}
+  if(m.act)doAct(m.act);updUnits();updObj();dirty=true;}
 function deliver(m){
   m.id=S.nid++;S.log.push(m);if(S.log.length>220)S.log.shift();jrAdd(m);
   if(m.known&&m.uid){const k=S.known[m.uid];k.st=m.known.st;if(m.known.full){k.men=m.known.men;k.wounded=m.known.wounded;k.ammo=m.known.ammo;k.t=m.t;}}
@@ -1763,6 +1773,7 @@ function deliver(m){
   if(m.ek)S.kek=(S.kek||0)+m.ek;if(m.det)S.kdet=(S.kdet||0)+m.det;
   if(m.act)doAct(m.act);
   if(m.crit&&m.crit!==true){critPush(m.crit);m.crit=true;}
+  toastMsg(m);
   liveEnd(m);updUnits();updObj();
   // a short buzz for urgent traffic: only while the game runs and the sound is on, at most once in 4 s
   if(m.urgent&&soundOn&&S.speed>0&&!document.hidden&&performance.now()-(window.__vibT||0)>4000){window.__vibT=performance.now();try{navigator.vibrate&&navigator.vibrate(90);}catch(e){}}
@@ -2019,7 +2030,7 @@ function doAct(a){if(a.k==='sat'){satAsk(a.x,a.y);return;}
   else if(a.k==='atgm')atgmExec(u,a.b);
   else if(a.k==='mplant'||a.k==='mdefuse')missionAct(u,a);
   else if(a.k==='clearB'){if(u.st!=='occupy'){say(u,T3(`Кобра-6, я ${u.call}. Мы не в здании.`,`צפע, כאן ${u.call}. אנחנו לא בתוך מבנה.`,`Cobra-6, this is ${u.call}. We're not in a building.`),[],{front:true});}else{u.st='clearing';u.occTrapT=0;alive().forEach(e=>{if(e.bld===u.inB&&e.wakeT){e.wakeT=0;e.alert=true;}});occSet(u.id,u.inB,'clearing');say(u,T3(`Я ${u.call}. Принял, зачищаем здание ${u.inB}, около ${Math.max(1,Math.round(u.clearT/60))} мин.`,`כאן ${u.call}. רות, מטהרים את מבנה ${u.inB}, בערך ${Math.max(1,Math.round(u.clearT/60))} דק׳.`,`This is ${u.call}. Roger, clearing building ${u.inB}, about ${Math.max(1,Math.round(u.clearT/60))} min.`),[],{front:true,known:'st'});}}
-  else if(a.k==='uav'){S.uav.tx=a.x;S.uav.ty=a.y;S.uav.scan=null;say(U_('ya'),(HE?('צפע, כאן זיק. רות, עובר לגזרה החדשה, אהיה שם בעוד דקה.'):((EN?("Cobra-6, this is Hawk. Roger, moving to the new area, on station in one minute."):('Кобра-6, я Ястреб. Принял, перехожу в новый район, буду через минуту.')))),[],{front:true});}
+  else if(a.k==='uav'){S.uav.tx=a.x;S.uav.ty=a.y;S.uav.scan=null;say(U_('ya'),(HE?('צפע, כאן זיק. רות, עובר לגזרה החדשה, אהיה שם בעוד דקה.'):((EN?("Cobra-6, this is Hawk. Roger, moving to the new area, on station in one minute."):('Кобра-6, я Ястреб. Принял, перехожу в новый район, буду через минуту.')))),[],{front:true,ack:true});}
   else if(a.k==='occ'){delete S.marks.ord[a.uid];occSet(a.uid,a.b,a.st);}
   else if(a.k==='cleared'){if(S.occ)delete S.occ[a.b];if(S.marks.bied)delete S.marks.bied[a.b];if(a.b===S.T)S.marks.b[a.b]='tun';else if(a.civ)S.marks.b[a.b]='civ';else delete S.marks.b[a.b];}
   else if(a.k==='clrOrd')delete S.marks.ord[a.uid];else if(a.k==='clrLz')S.marks.lz=S.marks.lz.filter(z=>z.id!==a.id);
@@ -2045,7 +2056,7 @@ function orderExec(u,a){S.radio.q=S.radio.q.filter(m=>!(m.arr&&m.uid===u.id&&!m.
   if(a.kind==='retreat'&&!a.plain&&battered(u)&&!(S.wd||[]).some(w=>w.uid===u.id)){wdAsk(u,a);return;}
   if(a.kind!=='retreat'&&!a.wd)u.lastOrd=a;
   if(u.men<=1){say(u,(HE?(`צפע, כאן ${u.call}. לא יכולים לבצע: כשירים ${u.men}, פצועים ${u.wounded}. צריכים פינוי.`):((EN?(`Cobra-6, this is ${u.call}. Unable to comply: ${u.men} fit, ${u.wounded} wounded. We need evacuation.`):(`Кобра-6, я ${u.call}. Выполнить не можем: в строю ${u.men}, раненых ${u.wounded}. Нужна эвакуация.`)))),[],{known:'full',front:true});delete S.marks.ord[u.id];return;}
-  if(a.kind==='hold'){u.posOn=0;u.posCov=0;u.st='hold';u.tx=u.x;u.ty=u.y;say(u,(HE?(`כאן ${u.call}. רות, תופסים עמדה ומתצפתים.`):((EN?(`This is ${u.call}. Roger, taking position, observing.`):(`Я ${u.call}. Принял, занимаем позицию, наблюдаем.`)))),[],{known:'st',front:true});delete S.marks.ord[u.id];return;}
+  if(a.kind==='hold'){u.posOn=0;u.posCov=0;u.st='hold';u.tx=u.x;u.ty=u.y;say(u,(HE?(`כאן ${u.call}. רות, תופסים עמדה ומתצפתים.`):((EN?(`This is ${u.call}. Roger, taking position, observing.`):(`Я ${u.call}. Принял, занимаем позицию, наблюдаем.`)))),[],{known:'st',front:true,ack:true});delete S.marks.ord[u.id];return;}
   if(u.st==='clearing'&&a.kind!=='retreat'){const enIn=alive().some(e=>e.bld===u.inB&&!e.roof);if(enIn){say(u,(HE?(`כאן ${u.call}. בקרב בתוך מבנה ${u.inB}, לא יכולים לצאת.`):((EN?(`This is ${u.call}. Fighting inside building ${u.inB}, we can't pull out.`):(`Я ${u.call}. Ведём бой в здании ${u.inB}, выйти не можем.`)))),[],{front:true,known:'st'});return;}}
   if(u.demo>0){u.demo=0;}
   occSet(u.id,0,null);u.occupy=a.kind==='occupy';if(u.occupy)a=Object.assign({},a,{kind:'assault',method:a.method||(u.sap?'sapper':'door')});u.askOn=a.kind==='ask';u.cpOn=a.kind==='cp';if(a.kind==='ask'||a.kind==='cp')a=Object.assign({},a,{kind:a.kind==='ask'?'recon':'move'});
@@ -2055,7 +2066,7 @@ function orderExec(u,a){S.radio.q=S.radio.q.filter(m=>!(m.arr&&m.uid===u.id&&!m.
   let noDog=false;if(a.kind==='assault'&&u.method==='dog'){if(S.dogs>0)S.dogs--;else{u.method='door';noDog=true;}}
   const AS={door:(HE?(`רות, מבנה ${a.b}: כניסה שקטה.`):((EN?(`Roger, building ${a.b}: quiet entry.`):(`Принял, здание ${a.b}: тихий вход.`)))),wall:(HE?(`רות, מבנה ${a.b}: מפוצצים את הקיר ונכנסים.`):((EN?(`Roger, building ${a.b}: breaching the wall and going in.`):(`Принял, здание ${a.b}: подрываем стену и заходим.`)))),dog:(HE?(`רות, מבנה ${a.b}: הכלב נכנס ראשון.`):((EN?(`Roger, building ${a.b}: the dog goes in first.`):(`Принял, здание ${a.b}: собака пойдёт первой.`)))),sapper:(HE?(`רות, מבנה ${a.b}: החבלנים ינטרלו את המטען ואז נכנסים בשקט.`):((EN?(`Roger, building ${a.b}: sappers will clear the trap, then we go in quietly.`):(`Принял, здание ${a.b}: сапёры снимут ловушку, потом тихо входим.`))))};
   const t={move:(HE?('רות, נע.'):((EN?("Roger, moving out."):('Принял, выдвигаюсь.')))),assault:noDog?(HE?(`אין כלב פנוי. פורצים למבנה ${a.b} דרך הדלת.`):((EN?(`No dogs available. Assaulting building ${a.b} through the door.`):(`Свободных собак нет. Штурмуем здание ${a.b} через вход.`)))):AS[u.method],cordon:(HE?(`רות, מכתרים את מבנה ${a.b}.`):((EN?(`Roger, cordoning off building ${a.b}.`):(`Принял, оцепляем здание ${a.b}.`)))),retreat:(HE?('רות, נסוגים.'):((EN?("Roger, withdrawing."):('Принял, отходим.')))),recon:(HE?(`רות, מתקרבים בחשאי למבנה ${a.b}.`):((EN?(`Roger, moving covertly to building ${a.b}.`):(`Принял, выходим скрытно к зданию ${a.b}.`)))),snipe:(HE?(`רות, יוצאים לעמדת ירי מול גג מבנה ${a.b}.`):((EN?(`Roger, moving to a firing position on the roof of building ${a.b}.`):(`Принял, выходим на позицию для стрельбы по крыше здания ${a.b}.`))))}[a.kind];
-  if(!a.quiet)say(u,(HE?(`כאן ${u.call}. ${t}${u.cont.length&&a.kind!=='retreat'?' תחת אש, היציאה תתעכב.':''}`):((EN?(`This is ${u.call}. ${t}${u.cont.length&&a.kind!=='retreat'?' Under fire, departure will be delayed.':''}`):(`Я ${u.call}. ${t}${u.cont.length&&a.kind!=='retreat'?' Под огнём, выход задержится.':''}`)))),[],{known:'st',front:true});
+  if(!a.quiet)say(u,(HE?(`כאן ${u.call}. ${t}${u.cont.length&&a.kind!=='retreat'?' תחת אש, היציאה תתעכב.':''}`):((EN?(`This is ${u.call}. ${t}${u.cont.length&&a.kind!=='retreat'?' Under fire, departure will be delayed.':''}`):(`Я ${u.call}. ${t}${u.cont.length&&a.kind!=='retreat'?' Под огнём, выход задержится.':''}`)))),[],{known:'st',front:true,ack:true});
 }
 function sayReport(u){
   if(u.type==='uav'&&!uavUp()){say(u,T3(`Кобра-6, я Ястреб. На смене батареи, вернусь около ${fmt(S.t+S.uav.downT)}. Приём.`,`צפע, כאן זיק. בהחלפת סוללה, אחזור בסביבות ${fmt(S.t+S.uav.downT)}. עבור.`,`Cobra-6, this is Hawk. Changing the battery, back around ${fmt(S.t+S.uav.downT)}. Over.`),[],{front:true});return;}
@@ -2363,7 +2374,7 @@ function posArrive(u){
 // Cards hold functions, so they live outside S (not saved); a reload simply drops pending cards.
 var CRIT=[],CRIT_WAS=0;
 const CRIT_T=30;
-function chq(text,act){qPut({from:T3('Кобра-6','צפע','Cobra-6'),out:true,text,act,chips:[],pr:-2});}
+function chq(text,act){deliverHidden({from:T3('Кобра-6','צפע','Cobra-6'),out:true,text,act,chips:[]});} /* the commander's answer: done at once, kept in the journal */
 function critReset(){CRIT=[];CRIT_WAS=0;const el=document.getElementById('crit');if(el){el.hidden=true;el.innerHTML='';}}
 const critReq=o=>Object.assign({id:'c'+Math.random().toString(36).slice(2),left:CRIT_T,def:0},o);
 // the request goes out as a radio message; the card appears when the message is on the air
@@ -2461,7 +2472,7 @@ function wdGo(u,h,pt){S.wd=S.wd||[];const evac=u.men<=1;
     :T3(`${h.call}, я Кобра-6. Прикрыть отход ${u.call}. Приём.`,`${h.call}, כאן צפע. לחפות על נסיגת ${u.call}. עבור.`,`${h.call}, this is Cobra-6. Cover ${u.call}'s withdrawal. Over.`));
   S.wd.push({uid:u.id,hid:h.id,tx:pt.x,ty:pt.y,ph:evac?'pick':'cover',evac,t0:S.t,fireT:0,prev:h.lastOrd||null});h.wdHelp=1;
   const dx=h.x-u.x,dy=h.y-u.y,d=Math.hypot(dx,dy)||1,r=evac?0:Math.min(40,d);orderExec(h,{kind:'move',x:u.x+dx/d*r,y:u.y+dy/d*r,quiet:true,wd:1});h.ftMode='push';h.ftT=S.t;h.ftSaid=1;
-  say(h,evac?T3(`Я ${h.call}. Принял, идём за ${u.call}.`,`כאן ${h.call}. רות, יוצאים לאסוף את ${u.call}.`,`This is ${h.call}. Roger, going for ${u.call}.`):T3(`Я ${h.call}. Принял, прикрываем ${u.call}.`,`כאן ${h.call}. רות, מחפים על ${u.call}.`,`This is ${h.call}. Roger, covering ${u.call}.`),[],{known:'st',pr:-1});}
+  say(h,evac?T3(`Я ${h.call}. Принял, идём за ${u.call}.`,`כאן ${h.call}. רות, יוצאים לאסוף את ${u.call}.`,`This is ${h.call}. Roger, going for ${u.call}.`):T3(`Я ${h.call}. Принял, прикрываем ${u.call}.`,`כאן ${h.call}. רות, מחפים על ${u.call}.`,`This is ${h.call}. Roger, covering ${u.call}.`),[],{known:'st',ack:true});}
 function wdTick(dt){const L=S.wd;if(!L||!L.length)return;
   for(const W of L.slice()){const u=U_(W.uid),h=U_(W.hid);const end=()=>{L.splice(L.indexOf(W),1);if(h)h.wdHelp=0;if(u)u.wdHide=0;};
     if(!u||!h){end();continue;}
@@ -2492,6 +2503,17 @@ function drawWdLines(c){const L=S.wd;if(!L||!L.length)return;c.save();c.setLineD
   for(const W of L){const a=S.marks.own[W.hid],b=S.marks.own[W.uid];if(!a||!b)continue;const [x1,y1]=toS(a.x,a.y),[x2,y2]=toS(b.x,b.y);c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
     const [tx,ty]=toS(W.tx,W.ty);c.beginPath();c.moveTo(x2,y2);c.lineTo(tx,ty);c.stroke();}
   c.restore();}
+
+// ---- emergency pop-ups: urgent reports that need no decision, shown over the map for a few seconds ----
+// Contact, losses, pinned and asking for help, combat-ineffective, intercepts. Not the routine "more enemy" or
+// "engaging" notes, not the commander's own lines, not the red cards (they have their own card).
+function toastShort(t){t=t.replace(/^(Кобра-6(…|,)? я [^.!]+[.!]|צפע(…|,)? כאן [^.!]+[.!]|Cobra-6(…|,)? this is [^.!]+[.!])\s*/,'').replace(/\s*(Приём|עבור|Over)\.\s*$/,'');return t.length>120?t.slice(0,t.lastIndexOf(' ',118))+'…':t;}
+function toastMsg(m){if(!m.urgent||m.crit||m.out||m.hidden)return;if(/Ещё противник|עוד אויב|More enemy|Веду бой|בקרב עם|Engaging target/.test(m.text))return;
+  let box=document.getElementById('toasts');if(!box){box=document.createElement('div');box.id='toasts';$('#mapwrap').appendChild(box);}
+  for(const x of [...box.children])if(x.dataset.from===m.from)x.remove(); // one per sender: the newest
+  const el=document.createElement('div');el.className='toast';el.dataset.from=m.from;const b=document.createElement('b');b.textContent=m.from;const s=document.createElement('span');s.textContent=' '+toastShort(m.text);el.append(b,s);
+  el.onclick=()=>el.remove();box.appendChild(el);while(box.children.length>3)box.firstChild.remove();
+  setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),500);},6000);}
 function tick(dt){
   S.t+=dt;
   if(S.alarmT&&S.t>=S.alarmT){S.alarmT=0;if(!S.alarm&&S.enemies.some(e=>e.caller&&!e.gone&&e.men>0))raiseAlarm();S.enemies.forEach(e=>e.caller=false);}
@@ -2867,7 +2889,7 @@ function msgEl(m){const el=document.createElement('div');el.className='msg'+(m.o
 function liveStart(m){const nb=nearBottom();const e=logEl.querySelector('.empty');if(e)e.remove();liveEl=msgEl({...m,chips:[],text:'',note:''});liveEl.classList.add('live');logEl.appendChild(liveEl);if(nb)logEl.scrollTop=logEl.scrollHeight;}
 function liveUpdate(m,p){if(!liveEl)liveStart(m);liveEl.querySelector('.txt').textContent=m.text.slice(0,Math.ceil(m.text.length*Math.min(1,p*1.08)));}
 function liveEnd(m){const nb=nearBottom();const el=msgEl(m);if(liveEl&&liveEl.parentNode)liveEl.replaceWith(el);else logEl.appendChild(el);liveEl=null;while(logEl.children.length>220)logEl.firstChild.remove();if(nb)logEl.scrollTop=logEl.scrollHeight;}
-function rebuildLog(){logEl.innerHTML='';if(!S.log.length)logEl.innerHTML=(HE?('<div class="empty">הקשר שקט. קראו את הפקודה והתחילו את המבצע.</div>'):((EN?("<div class=\"empty\">The radio is silent. Read the order and start the operation.</div>"):('<div class="empty">Эфир молчит. Изучите приказ и начните операцию.</div>'))));S.log.forEach(m=>logEl.appendChild(msgEl(m)));liveEl=null;if(S.radio.cur)liveStart(S.radio.cur);logEl.scrollTop=logEl.scrollHeight;}
+function rebuildLog(){logEl.innerHTML='';if(!S.log.length)logEl.innerHTML=(HE?('<div class="empty">הקשר שקט. קראו את הפקודה והתחילו את המבצע.</div>'):((EN?("<div class=\"empty\">The radio is silent. Read the order and start the operation.</div>"):('<div class="empty">Эфир молчит. Изучите приказ и начните операцию.</div>'))));S.log.forEach(m=>{if(!m.hidden)logEl.appendChild(msgEl(m));});liveEl=null;if(S.radio.cur)liveStart(S.radio.cur);logEl.scrollTop=logEl.scrollHeight;}
 function useChip(m,c,b){let p;
   if(c.k==='ied'){if(c.b){(S.marks.bied||(S.marks.bied={}))[c.b]=1;p={x:BN(c.b).cx,y:BN(c.b).cy};}else{S.marks.ied=S.marks.ied||[];if(!(c.mid&&S.marks.ied.find(e=>e.id===c.mid))){c.mid=S.nid++;S.marks.ied.push({id:c.mid,x:c.x,y:c.y,t:m.t});}p=c;}c.used=true;b.classList.add('used');b.textContent='✓ '+c.label;dirty=true;if(p)ensureVisible(p.x,p.y);return;}
   if(c.k==='pos'){S.marks.own[c.uid]={x:c.x,y:c.y};p=c;}
@@ -2879,7 +2901,7 @@ function lamp(k){$('#lamp').className='lamp'+(k?' '+k:'');}
 /* ---------- cards ---------- */
 const unitsEl=$('#units');let selId=null;
 function updUnits(){
-  if(!unitsEl.children.length){S.units.forEach(u=>{const b=document.createElement('button');b.className='uc';b.dataset.id=u.id;b.innerHTML='<span class="n"><i></i>'+unitIco(u)+'<span></span></span><small></small>';b.onclick=()=>selectUnit(u.id,true);unitsEl.appendChild(b);});}
+  if(!unitsEl.children.length){S.units.forEach(u=>{const b=document.createElement('button');b.className='uc';b.dataset.id=u.id;b.innerHTML='<span class="n"><i></i>'+unitIco(u)+'<span></span></span><small></small>';b.onclick=()=>selectUnit(u.id,false);unitsEl.appendChild(b);});}
   for(const b of unitsEl.children){const u=U_(b.dataset.id),k=S.known[u.id];b.querySelector('.n span').textContent=u.call;b.setAttribute('aria-pressed',String(selId===u.id));b.classList.toggle('crit',critOf(u.id));const dot=b.querySelector('.n i');let line;
     if(u.type==='inf'){line=(HE?(`${k.st} · ${fmt(k.t)}: ${k.men}${k.wounded?'+'+k.wounded+'פ':''} לוחמים, תחמושת ${k.ammo}%`):((EN?(`${k.st} · ${fmt(k.t)}: ${k.men}${k.wounded?'+'+k.wounded+'w':''} men, ammo ${k.ammo}%`):(`${k.st} · ${fmt(k.t)}: ${k.men}${k.wounded?'+'+k.wounded+'р':''} чел, БК ${k.ammo}%`))));dot.className={[HE?'בקרב':(EN?("contact"):('бой'))]:'boy',[HE?'בתנועה':(EN?("moving"):('марш'))]:'mar',[HE?'הסתערות':(EN?("assault"):('штурм'))]:'boy',[HE?'פריצה':(EN?("breaching"):('вход'))]:'boy',[HE?'טיהור':(EN?("clearing"):('зачистка'))]:'boy',[HE?'נסיגה':(EN?("withdrawing"):('отход'))]:'mar',[HE?'כיתור':(EN?("cordon"):('оцепление'))]:'obo',[HE?'למחסה':(EN?("taking cover"):('в укрытие'))]:'boy',[HE?'במחסה':(EN?("in cover"):('в укрытии'))]:'boy',[HE?'פינוי':(EN?("evacuating"):('эвакуация'))]:'mar',[HE?'חיפוש':(EN?("searching"):('обыск'))]:'obo',[HE?'ברכב':(EN?("in vehicle"):('в машине'))]:'mar',[HE?'סיור':(EN?("recon"):('разведка'))]:'mar',[HE?'בתצפית':(EN?("observing"):('наблюдение'))]:'obo',[HE?'יציאה לעמדה':(EN?("moving to position"):('выход на позицию'))]:'mar',[HE?'צלף בפעולה':(EN?("sniper"):('снайпер'))]:'boy',[HE?'בעמדה':(EN?("in position"):('на позиции'))]:'obo',[HE?'לא כשיר':(EN?("combat ineffective"):('небоеспособно'))]:'off'}[k.st]||'';}
     else if(u.type==='uav'&&!uavUp()){line=T3(`смена батареи · до ${fmt(S.t+S.uav.downT)}`,`החלפת סוללה · עד ${fmt(S.t+S.uav.downT)}`,`battery change · until ${fmt(S.t+S.uav.downT)}`);dot.className='obo';}

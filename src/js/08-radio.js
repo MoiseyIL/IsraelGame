@@ -13,14 +13,16 @@ function say(u,text,chips,o){o=o||{};chips=(chips||[]).filter(c=>c.k!=='pos'&&!(
   if(o.known&&u.id&&!u.men&&u.type==='inf'){const uu=U_(u.id);if(uu)u=uu;}if(S.mission)text=text.replace(/боевиков/g,'солдат противника').replace(/מחבלים/g,'חיילי אויב').replace(/מחבל/g,'חייל אויב');const m={from:u.call,uid:u.id||null,eid:o.eid||'',qt:S.t,text,note:o.note||'',chips:chips||[],urgent:!!o.urgent,act:o.act||null,kobj:o.kobj||null,pid:o.pid||0,ek:o.ek||0,det:o.det||0,arr:!!o.arr,crit:o.crit||null};
   if(o.known&&u.type==='inf')m.known=o.known==='full'?{men:u.men,wounded:u.wounded,ammo:Math.round(u.ammo/10)*10,st:stLabel(u),full:true}:{st:stLabel(u)};
   if(S.radio.q.some(x=>x.uid&&x.uid===m.uid&&x.text===m.text))return; // the same message already waiting
-  m.front=!!o.front;m.pr=o.pr!=null?o.pr:o.front?-1:m.urgent?0:o.noSpot?2:3; /* an answer to the commander's call comes at once */qPut(m);}
+  m.front=!!o.front;m.pr=o.pr!=null?o.pr:o.front?-1:m.urgent?0:o.noSpot?2:3; /* an answer to the commander's call comes at once */
+  if(o.ack){deliverHidden(m);return;} /* a plain "Roger": the journal only, not the air */
+  qPut(m);}
 // higher precedence goes first, the same precedence in order of arrival
 const prOf=x=>x.pr!=null?x.pr:x.front?-1:x.urgent?0:x.out?1:3;
 // a team's own messages keep their order (a later urgent one never overtakes an earlier one of the same team)
 function qPut(m){const q=S.radio.q,p=prOf(m);let i=q.findIndex(x=>prOf(x)>p);if(i<0)i=q.length;
   if(m.uid&&!m.front){let last=-1; /* only a team's short answer to an order skips its own older reports */q.forEach((x,k)=>{if(x.uid===m.uid)last=k;});if(i<=last)i=last+1;}q.splice(i,0,m);}
 // the commander breaks in: his transmissions go first, ahead of everything waiting (the order reaches the team at once)
-function hq(text,act){qPut({from:(HE?('צפע'):((EN?("Cobra-6"):('Кобра-6')))),out:true,text,act,chips:[],pr:-2});}
+function hq(text,act){const m={from:(HE?('צפע'):((EN?("Cobra-6"):('Кобра-6')))),out:true,text,act,chips:[],pr:-2};if(act){deliverHidden(m);return;}qPut(m);} /* an order takes effect at once and goes to the journal; general broadcasts stay on the air */
 function posChip(u){return{k:'pos',uid:u.id,x:u.x,y:u.y,label:(HE?(`${u.sh} ← ${cell(u.x,u.y)}${(bldAt(u.x,u.y,45)?' · מבנה '+bldAt(u.x,u.y,45).n:'')}`):((EN?(`${u.sh} → ${cell(u.x,u.y)}${(bldAt(u.x,u.y,45)?' · bldg '+bldAt(u.x,u.y,45).n:'')}`):(`${u.sh} → ${cell(u.x,u.y)}${(bldAt(u.x,u.y,45)?' · зд. '+bldAt(u.x,u.y,45).n:'')}`))))};}
 function bChip(n,k){return{k,b:n,label:(HE?(`${{hos:'אויב',unk:'לא מזוהים',civ:'אזרחים',tun:'מנהרה',ied:'מטען'}[k]}: מבנה ${n}`):((EN?(`${{hos:'enemy',unk:'unidentified',civ:'civilians',tun:'tunnel',ied:'IED'}[k]}: bldg ${n}`):(`${{hos:'противник',unk:'неопознанные',civ:'мирные',tun:'подземный ход',ied:'СВУ'}[k]}: зд. ${n}`))))};}
 function ptChip(e){return{k:'hos',x:e.x+(Math.random()-.5)*30,y:e.y+(Math.random()-.5)*30,n:cnt(e.men),label:(HE?(`אויב: ${cell(e.x,e.y)}`):((EN?(`enemy: ${cell(e.x,e.y)}`):(`противник: ${cell(e.x,e.y)}`))))};}
@@ -32,9 +34,13 @@ function deliverText(m){m.t=S.t;const live=liveEl;
   m.id=S.nid++;S.log.push(m);if(S.log.length>220)S.log.shift();jrAdd(m);
   if(m.known&&m.uid){const k=S.known[m.uid];k.st=m.known.st;if(m.known.full){k.men=m.known.men;k.wounded=m.known.wounded;k.ammo=m.known.ammo;k.t=m.t;}}
   if(m.kobj)S.kobj[m.kobj[0]]=m.kobj[1];if(m.pid)S.pidT[m.pid]=m.t;if(m.ek)S.kek=(S.kek||0)+m.ek;if(m.det)S.kdet=(S.kdet||0)+m.det;
-  if(m.act)doAct(m.act);
+  if(m.act)doAct(m.act);toastMsg(m);
   const nb=nearBottom(),el=msgEl(m);if(live&&live.parentNode)logEl.insertBefore(el,live);else logEl.appendChild(el);if(nb)logEl.scrollTop=logEl.scrollHeight;
   updUnits();updObj();dirty=true;}
+// orders and plain answers: they happen at once and are kept in the battle journal, but not shown in the radio feed
+function deliverHidden(m){m.t=S.t;m.hidden=true;m.id=S.nid++;S.log.push(m);if(S.log.length>220)S.log.shift();jrAdd(m);
+  if(m.known&&m.uid){const k=S.known[m.uid];k.st=m.known.st;if(m.known.full){k.men=m.known.men;k.wounded=m.known.wounded;k.ammo=m.known.ammo;k.t=m.t;}}
+  if(m.act)doAct(m.act);updUnits();updObj();dirty=true;}
 function deliver(m){
   m.id=S.nid++;S.log.push(m);if(S.log.length>220)S.log.shift();jrAdd(m);
   if(m.known&&m.uid){const k=S.known[m.uid];k.st=m.known.st;if(m.known.full){k.men=m.known.men;k.wounded=m.known.wounded;k.ammo=m.known.ammo;k.t=m.t;}}
@@ -43,6 +49,7 @@ function deliver(m){
   if(m.ek)S.kek=(S.kek||0)+m.ek;if(m.det)S.kdet=(S.kdet||0)+m.det;
   if(m.act)doAct(m.act);
   if(m.crit&&m.crit!==true){critPush(m.crit);m.crit=true;}
+  toastMsg(m);
   liveEnd(m);updUnits();updObj();
   // a short buzz for urgent traffic: only while the game runs and the sound is on, at most once in 4 s
   if(m.urgent&&soundOn&&S.speed>0&&!document.hidden&&performance.now()-(window.__vibT||0)>4000){window.__vibT=performance.now();try{navigator.vibrate&&navigator.vibrate(90);}catch(e){}}

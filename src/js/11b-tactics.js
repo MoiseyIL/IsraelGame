@@ -5,7 +5,7 @@
 // Cards hold functions, so they live outside S (not saved); a reload simply drops pending cards.
 var CRIT=[],CRIT_WAS=0;
 const CRIT_T=30;
-function chq(text,act){qPut({from:T3('Кобра-6','צפע','Cobra-6'),out:true,text,act,chips:[],pr:-2});}
+function chq(text,act){deliverHidden({from:T3('Кобра-6','צפע','Cobra-6'),out:true,text,act,chips:[]});} /* the commander's answer: done at once, kept in the journal */
 function critReset(){CRIT=[];CRIT_WAS=0;const el=document.getElementById('crit');if(el){el.hidden=true;el.innerHTML='';}}
 const critReq=o=>Object.assign({id:'c'+Math.random().toString(36).slice(2),left:CRIT_T,def:0},o);
 // the request goes out as a radio message; the card appears when the message is on the air
@@ -103,7 +103,7 @@ function wdGo(u,h,pt){S.wd=S.wd||[];const evac=u.men<=1;
     :T3(`${h.call}, я Кобра-6. Прикрыть отход ${u.call}. Приём.`,`${h.call}, כאן צפע. לחפות על נסיגת ${u.call}. עבור.`,`${h.call}, this is Cobra-6. Cover ${u.call}'s withdrawal. Over.`));
   S.wd.push({uid:u.id,hid:h.id,tx:pt.x,ty:pt.y,ph:evac?'pick':'cover',evac,t0:S.t,fireT:0,prev:h.lastOrd||null});h.wdHelp=1;
   const dx=h.x-u.x,dy=h.y-u.y,d=Math.hypot(dx,dy)||1,r=evac?0:Math.min(40,d);orderExec(h,{kind:'move',x:u.x+dx/d*r,y:u.y+dy/d*r,quiet:true,wd:1});h.ftMode='push';h.ftT=S.t;h.ftSaid=1;
-  say(h,evac?T3(`Я ${h.call}. Принял, идём за ${u.call}.`,`כאן ${h.call}. רות, יוצאים לאסוף את ${u.call}.`,`This is ${h.call}. Roger, going for ${u.call}.`):T3(`Я ${h.call}. Принял, прикрываем ${u.call}.`,`כאן ${h.call}. רות, מחפים על ${u.call}.`,`This is ${h.call}. Roger, covering ${u.call}.`),[],{known:'st',pr:-1});}
+  say(h,evac?T3(`Я ${h.call}. Принял, идём за ${u.call}.`,`כאן ${h.call}. רות, יוצאים לאסוף את ${u.call}.`,`This is ${h.call}. Roger, going for ${u.call}.`):T3(`Я ${h.call}. Принял, прикрываем ${u.call}.`,`כאן ${h.call}. רות, מחפים על ${u.call}.`,`This is ${h.call}. Roger, covering ${u.call}.`),[],{known:'st',ack:true});}
 function wdTick(dt){const L=S.wd;if(!L||!L.length)return;
   for(const W of L.slice()){const u=U_(W.uid),h=U_(W.hid);const end=()=>{L.splice(L.indexOf(W),1);if(h)h.wdHelp=0;if(u)u.wdHide=0;};
     if(!u||!h){end();continue;}
@@ -134,3 +134,14 @@ function drawWdLines(c){const L=S.wd;if(!L||!L.length)return;c.save();c.setLineD
   for(const W of L){const a=S.marks.own[W.hid],b=S.marks.own[W.uid];if(!a||!b)continue;const [x1,y1]=toS(a.x,a.y),[x2,y2]=toS(b.x,b.y);c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
     const [tx,ty]=toS(W.tx,W.ty);c.beginPath();c.moveTo(x2,y2);c.lineTo(tx,ty);c.stroke();}
   c.restore();}
+
+// ---- emergency pop-ups: urgent reports that need no decision, shown over the map for a few seconds ----
+// Contact, losses, pinned and asking for help, combat-ineffective, intercepts. Not the routine "more enemy" or
+// "engaging" notes, not the commander's own lines, not the red cards (they have their own card).
+function toastShort(t){t=t.replace(/^(Кобра-6(…|,)? я [^.!]+[.!]|צפע(…|,)? כאן [^.!]+[.!]|Cobra-6(…|,)? this is [^.!]+[.!])\s*/,'').replace(/\s*(Приём|עבור|Over)\.\s*$/,'');return t.length>120?t.slice(0,t.lastIndexOf(' ',118))+'…':t;}
+function toastMsg(m){if(!m.urgent||m.crit||m.out||m.hidden)return;if(/Ещё противник|עוד אויב|More enemy|Веду бой|בקרב עם|Engaging target/.test(m.text))return;
+  let box=document.getElementById('toasts');if(!box){box=document.createElement('div');box.id='toasts';$('#mapwrap').appendChild(box);}
+  for(const x of [...box.children])if(x.dataset.from===m.from)x.remove(); // one per sender: the newest
+  const el=document.createElement('div');el.className='toast';el.dataset.from=m.from;const b=document.createElement('b');b.textContent=m.from;const s=document.createElement('span');s.textContent=' '+toastShort(m.text);el.append(b,s);
+  el.onclick=()=>el.remove();box.appendChild(el);while(box.children.length>3)box.firstChild.remove();
+  setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),500);},6000);}
