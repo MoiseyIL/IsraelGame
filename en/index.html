@@ -1181,12 +1181,12 @@ function glFire(s,tgt,dt,b){const k=kitOf(s);if(!k.gl||s.men<2)return;if(s.glN==
 // bounds near the enemy, losses avoided. The South African part is a game interpretation: open sources describe the
 // weapons and the units, not a detailed doctrine.
 const TAC={
-  ru:{wd:.25,wdX:.1,boundM:150,boundS:8,near:250,supStop:80,lead:["stormv","bars","moto"],push:true,resume:5},
-  za:{wd:.4,wdX:.4,boundM:100,boundS:15,near:350,supStop:85,lead:["za_pf","za_sf"],scout:true,fm:true,clear:true,coWd:true,resume:10},
+  ru:{wd:.25,wdX:.1,boundM:150,boundS:8,near:250,supStop:80,lead:["stormv","bars","moto"],push:true,resume:5,huntMin:2,huntSup:1.4},
+  za:{wd:.4,wdX:.4,boundM:100,boundS:15,near:350,supStop:85,lead:["za_pf","za_sf"],scout:true,fm:true,clear:true,coWd:true,resume:10,huntMin:3,huntSup:1.8},
   // Ukraine, from open analyses of the war (RUSI, ISW): reconnaissance by drones before moving, small assault groups under
   // drone observation, commercial quadcopters down to small units, personnel preserved. In the game: the main body waits for
   // the drone's look at the objective, groups see further (eye), fire and movement, each group pulls back by its own losses.
-  ua:{wd:.3,wdX:.3,boundM:120,boundS:12,near:320,supStop:85,lead:["ua_razv","ua_sso"],scout:true,fm:true,droneFirst:true,eye:1.3,resume:8}};
+  ua:{wd:.3,wdX:.3,boundM:120,boundS:12,near:320,supStop:85,lead:["ua_razv","ua_sso"],scout:true,fm:true,droneFirst:true,eye:1.3,resume:8,huntMin:2,huntSup:1.6,droneHunt:true}};
 const tacOf=()=>TAC[(S&&S.nation)||'ru']||TAC.ru;
 const ARMY_BASE=1.6; // the same walking pace as our teams at the fast pace in town
 const ARMY_VEH=6; // motorcycles, buggies, Geckos in town (Duvdevan's car: 7)
@@ -1354,7 +1354,7 @@ function armyGoTo(e,x,y,role){const p=nearFree(x,y);if(!p)return;e.mode='amove';
 function strongpoint(e){const b=BL.filter(b=>!S.destroyed[b.n]&&!S.enemies.some(o=>o!==e&&!o.gone&&o.bld===b.n)).reduce((a,b)=>!a||Math.hypot(b.cx-e.x,b.cy-e.y)<Math.hypot(a.cx-e.x,a.cy-e.y)?b:a,null);
   if(b&&Math.hypot(b.cx-e.x,b.cy-e.y)<70){e.bld=b.n;e.x=b.cx;e.y=b.cy;}e.mode='hold';e.holdT=S.t;}
 function ringPoints(n,r0,r1,side){const O=S.obj,out=[];for(let i=0;i<n;i++){const a=(side<0?Math.PI:0)+(-.9+1.8*(i+.5)/n)*Math.PI/2-Math.PI/2*(side<0?-1:1);const r=r0+(r1-r0)*((i*37)%10)/10;out.push([O.x+Math.cos(a)*r,O.y+Math.sin(a)*r*(side<0?1:1)]);}return out;}
-function armyCommand(){const O=S.obj,A=alive().filter(e=>e.kind==='army'&&e.mode!=='withdraw');if(!A.length)return;const U=infs().filter(u=>u.men>0);
+function armyCommand(){const O=S.obj;let A=alive().filter(e=>e.kind==='army'&&e.mode!=='withdraw');if(!A.length)return;const U=infs().filter(u=>u.men>0);
   const free=e=>!e.cont.length&&e.mode!=='plant'&&e.mode!=='defuse';
   const nearO=e=>Math.hypot(e.x-O.x,e.y-O.y);
   // our charge is ticking: everyone converges, the sappers defuse
@@ -1362,6 +1362,8 @@ function armyCommand(){const O=S.obj,A=alive().filter(e=>e.kind==='army'&&e.mode
     for(const e of A){if(!free(e))continue;if(e===def){if(nearO(e)>25)armyGoTo(e,O.x,O.y,'defuse');else{e.mode='defuse';e.role='defuse';}}else if(nearO(e)>140)armyGoTo(e,O.x+(e.x-O.x)*.3,O.y+(e.y-O.y)*.3,'support');}return;}
   // their charge is ticking: hold strongpoints around the objective
   if(S.charge.them){const pts=ringPoints(A.length,60,150,-1);A.forEach((e,i)=>{if(!free(e))return;if(e.mode==='hold'&&nearO(e)<190)return;armyGoTo(e,pts[i][0],pts[i][1],'defend');});return;}
+  // hunting and the battle plan (06n): those groups are out of the race logic
+  {const SP=hunterCommand(A,free);A=A.filter(e=>!SP.has(e));if(!A.length)return;}
   // race: a lead element goes first, then the carrier with escort to the objective, overwatch takes buildings on the near side, one reserve held back
   const T=tacOf(),za=T.scout;let leads=A.filter(e=>T.lead.includes(e.rt)&&e.role!=='carrier');if(leads.length>=A.length)leads=leads.slice(0,A.length-1);
   for(const e of leads){if(!free(e)||e.mode!=='base')continue;if(za){const dx=S.enBase.x-O.x,dy=S.enBase.y-O.y,l=Math.hypot(dx,dy)||1;armyGoTo(e,O.x+dx/l*150,O.y+dy/l*150,'scout');}else armyGoTo(e,O.x,O.y,'probe');}
@@ -1395,7 +1397,7 @@ function armyCommand(){const O=S.obj,A=alive().filter(e=>e.kind==='army'&&e.mode
           if(g){const p=tgt.b?BN(tgt.b):tgt;armyGoTo(g,p.cx??p.x,p.cy??p.y,'clear');g.clearU=tgt.id;g.boundT=S.t+12;}}}}}
   for(const e of A)if(e.role==='clear'){const k=(S.ek||{})[e.clearU];if(!k||S.t-k.t>180||Math.hypot(k.x-O.x,k.y-O.y)>HOLD_R+60){e.role='overwatch';e.clearU=null;}}
   // the carrier keeps going: after a firefight it leaves its cover once the shooting stops (Russia at once, South Africa after a pause)
-  if(ready&&(free(carrier)&&(carrier.mode!=='hold'||S.t-(carrier.holdT||0)>T.resume)||carrier.mode==='base')){if(nearO(carrier)>25)armyGoTo(carrier,O.x,O.y,'carrier');}
+  if(ready&&(free(carrier)&&(carrier.mode!=='hold'||S.t-(carrier.holdT||0)>T.resume)||carrier.mode==='base')){const v=hpVia(carrier);if(v)armyGoTo(carrier,v.x,v.y,'carrier');else if(nearO(carrier)>25)armyGoTo(carrier,O.x,O.y,'carrier');}
   if(carrier.mode==='hold'&&nearO(carrier)<30&&!carrier.cont.length){carrier.mode='plant';carrier.prog=carrier.prog||0;}
   if(ready&&escort&&free(escort)&&!['wait','assault','rally'].includes(escort.role)&&(escort.mode==='base'||escort.mode==='hold'&&nearO(escort)>120))armyGoTo(escort,(carrier.tx+carrier.x)/2,(carrier.ty+carrier.y)/2+20,'escort');
   ow.forEach((e,i)=>{if(ready&&free(e)&&!['wait','assault','rally'].includes(e.role)&&(e.mode==='base'||e.mode==='hold'&&e.role!=='overwatch'))armyGoTo(e,pts[i][0],pts[i][1],'overwatch');});
@@ -1425,10 +1427,15 @@ function armyTick(dt){const O=S.obj,U=infs(),T=tacOf();
     if(e.cont.length){S.contact0=S.contact0||S.t;
       // Russia pushes on under fire with the groups that matter for the race; everyone else (and South Africa always) goes to ground in a building
       // South Africa: fire and movement — from cover the group fires for 15 s, then, while it still has half its men, rushes forward for 12 s
-      if(T.fm&&['carrier','defuse'].includes(e.role)&&e.mode==='hold'&&S.t-(e.holdT||0)>15&&e.men>e.max*.5){armyGoTo(e,O.x,O.y,e.role);e.boundT=S.t+12;}
+      if(T.fm&&['carrier','defuse'].includes(e.role)&&e.mode==='hold'&&S.t-(e.holdT||0)>15&&e.men>e.max*.5){const v=e.role==='carrier'?hpVia(e):null;armyGoTo(e,v?v.x:O.x,v?v.y:O.y,e.role);e.boundT=S.t+12;}
+      // gone to ground in a fight: once our team there is pinned, rush on (fire and movement); South Africa also after 15 s of fire
+      if(['carrier','assault'].includes(e.role)&&T.push&&e.mode==='hold'&&e.cont.length&&e.cont.every(id=>((U_(id)||{}).sup||0)>60)&&S.t-(e.holdT||0)>8&&e.men>e.max*.4){const v=e.role==='carrier'?hpVia(e):null;armyGoTo(e,v?v.x:O.x,v?v.y:O.y,e.role);e.boundT=S.t+12;}
+      if(e.role==='hunt'&&e.mode==='hold'&&S.t-(e.holdT||0)>(T.fm?15:8)&&e.men>e.max*.5&&(T.fm||e.cont.every(id=>((U_(id)||{}).sup||0)>60))){const k=(S.ek||{})[e.huntU];if(k){const p=k.b?BN(k.b):null;armyGoTo(e,p?p.cx:k.x,p?p.cy:k.y,'hunt');e.boundT=S.t+12;}}
       if(T.clear&&e.role==='clear'&&e.mode==='hold'&&S.t-(e.holdT||0)>15&&e.men>e.max*.5){const k=(S.ek||{})[e.clearU];if(k){const p=k.b?BN(k.b):null;armyGoTo(e,p?p.cx:k.x,p?p.cy:k.y,'clear');e.boundT=S.t+12;}}
-      if(e.role==='clear'){const u=U_(e.clearU);if(u&&u.inB&&u.men>0&&Math.hypot(e.x-BN(u.inB).cx,e.y-BN(u.inB).cy)<25){e.bld=u.inB;e.x=BN(u.inB).cx;e.y=BN(u.inB).cy;e.mode='hold';e.holdT=S.t;continue;}}
-      const push=(T.push&&['carrier','probe','defuse','assault'].includes(e.role)&&e.men>e.max*.4||T.fm&&e.boundT>S.t)&&e.mode==='amove'; /* in a firefight everyone is under suppressive fire; what stops a push is losses */
+      if(e.role==='clear'||e.role==='hunt'){const u=U_(e.role==='hunt'?e.huntU:e.clearU);if(u&&u.inB&&u.men>0&&Math.hypot(e.x-BN(u.inB).cx,e.y-BN(u.inB).cy)<25){e.bld=u.inB;e.x=BN(u.inB).cx;e.y=BN(u.inB).cy;e.mode='hold';e.holdT=S.t;continue;}}
+      const pinnedUs=e.cont.length&&e.cont.every(id=>((U_(id)||{}).sup||0)>60);
+      // a thinking enemy: only the expendable groups walk into fire; the others push on once our team is pinned down
+      const push=(T.push&&['carrier','probe','defuse','assault','hunt'].includes(e.role)&&e.men>e.max*.4&&(T.lead.includes(e.rt)||pinnedUs)||(T.fm||e.role==='hunt')&&e.boundT>S.t||e.role==='bait'&&e.baitRun)&&e.mode==='amove'; /* in a firefight everyone is under suppressive fire; what stops a push is losses */
       if(push){if(moveAlong(e,ARMY_BASE*(e.spd||1)*.6*dt)){const atO=Math.hypot(e.x-O.x,e.y-O.y)<30;if(atO&&e.role==='carrier'&&!S.charge.them){e.mode='plant';e.prog=e.prog||0;}else strongpoint(e);}continue;}
       if(e.mode==='amove')strongpoint(e);if(e.mode==='plant'||e.mode==='defuse'){e.mode='hold';}continue;}
     if(e.mode==='amove'){if((e.sup||0)>T.supStop)continue;if(e.pause>0){e.pause-=dt;continue;}
@@ -1529,6 +1536,73 @@ function showMission(){const sel=MS.sel,h=[];const ord=enemyOrder(MS);
   d.querySelectorAll('[data-madd]').forEach(b=>b.onclick=()=>{MS.sel.push(b.dataset.madd);ch(false);});
   d.querySelectorAll('[data-mrm]').forEach(b=>b.onclick=()=>{MS.sel.splice(+b.dataset.mrm,1);ch(false);});
   $('#mGo').onclick=()=>{if(!MS.sel.length)return;$('#camp').hidden=true;setBriefHead();$('#bGo').textContent=T3('Начать миссию','להתחיל משימה','Start mission');$('#bEnd').hidden=true;$('#brief').hidden=false;$('#brief').scrollTop=0;};}
+/* ---------- the enemy as a hunter: it wants to destroy you, not only to plant a charge ---------- */
+// Every command cycle (8 s) the enemy looks at what it KNOWS about our teams (S.ek: what its groups and its drone saw,
+// and who fired at it) and looks for a mistake to punish: a team alone, a battered or pinned team, a team in the open or
+// in a car. When it finds one and has enough men nearby, 2–3 groups converge on it from different sides; a team inside a
+// building is stormed. On top of that each battle has a plan, picked at random with the country's own leanings:
+//   feint — one group makes noise on one flank while the charge carrier comes round the other side;
+//   trap  — a group lies silent in a house beside your likely route and opens fire only at close range; in front of it a
+//           bait group shows itself in the street and, when fired on, falls back past the house;
+//   none  — the plain race.
+// It also learns within a battle: the more often it sees your teams alone, the readier it is to hunt.
+// The plan is never announced; a hunt is intercepted by Intel only sometimes (a chance for an attentive commander).
+const HUNT_ROLES=['hunt','ambush','feint','bait'];
+const PLAN_W={ru:{feint:.4,trap:.25,none:.35},za:{trap:.5,feint:.25,none:.25},ua:{trap:.35,feint:.35,none:.3}};
+function pickPlan(){const w=PLAN_W[S.nation]||PLAN_W.ru;let r=Math.random(),acc=0;for(const k in w){acc+=w[k];if(r<acc)return k;}return'none';}
+// a building beside our likely route: the line from our start line to the objective, about half way
+function trapSite(from){const O=S.obj,B=from||S.ourBase;if(!B)return null;const px=B.x+(O.x-B.x)*.72,py=B.y+(O.y-B.y)*.72,dx=O.x-B.x,dy=O.y-B.y,l=Math.hypot(dx,dy)||1;
+  let best=null;for(const b of BL){if(S.destroyed[b.n]||S.enemies.some(e=>!e.gone&&e.bld===b.n))continue;const d=Math.hypot(b.cx-px,b.cy-py);if(d>140)continue;
+    const off=Math.abs((b.cx-B.x)*dy-(b.cy-B.y)*dx)/l;if(off<18||off>70)continue;const sc=d+Math.abs(off-35);if(!best||sc<best.sc)best={b,sc};}
+  return best&&best.b;}
+function hpInit(A){const H=S.hp={plan:pickPlan(),t0:S.t,iso:{},hunts:0};const O=S.obj,T=tacOf();
+  const pool=A.filter(e=>e.role!=='carrier'&&e.role!=='defuse');if(!pool.length){H.plan='none';return;}
+  const dx=S.enBase.x-O.x,dy=S.enBase.y-O.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,s=Math.random()<.5?1:-1;
+  if(H.plan==='feint'){const g=pool.find(e=>T.lead.includes(e.rt))||pool.reduce((a,e)=>!a||e.men<a.men?e:a,null);
+    armyGoTo(g,O.x-uy*s*150+ux*40,O.y+ux*s*150+uy*40,'feint');H.via={x:O.x+uy*s*150+ux*60,y:O.y-ux*s*150+uy*60};}
+  else if(H.plan==='trap'){const site=trapSite();if(!site){H.plan='none';return;}H.site=site.n;
+    const amb=pool.filter(e=>!e.veh).sort((a,b)=>b.men-a.men)[0];if(!amb){H.plan='none';return;}armyGoTo(amb,site.cx,site.cy,'ambush');amb.ambB=site.n;
+    const rest=pool.filter(e=>e!==amb&&!e.veh);if(rest.length>=2){const bait=rest.reduce((a,e)=>!a||e.men<a.men?e:a,null);
+      // the bait stands in the street 70 m in front of the house, on our side; when fired on it runs back past the house
+      const B=S.ourBase,vx=B.x-site.cx,vy=B.y-site.cy,vl=Math.hypot(vx,vy)||1;bait.baitP={x:site.cx+vx/vl*70,y:site.cy+vy/vl*70};bait.baitBack={x:site.cx-vx/vl*90,y:site.cy-vy/vl*90};
+      armyGoTo(bait,bait.baitP.x,bait.baitP.y,'bait');}}}
+// the carrier of a feint plan goes round the other flank first
+function hpVia(c){const H=S.hp;if(!H||!H.via||c.viaDone)return null;if(Math.hypot(c.x-H.via.x,c.y-H.via.y)<45){c.viaDone=1;return null;}return H.via;}
+// returns the groups busy with hunting or with the plan; the race logic leaves them alone
+function hunterCommand(A,free){const SP=new Set();if(!S.obj)return SP;const T=tacOf();
+  if(!S.hp){if(S.t-T0<8||!A.some(e=>e.role==='carrier'))return SP;hpInit(A);}const H=S.hp;
+  for(const e of A){
+    if(e.role==='ambush'){SP.add(e);
+      // sprung long ago, or nobody came for 7 minutes: it becomes a hunter of whoever it fought, or moves its trap to the route we take now
+      if(e.sprung&&S.t-e.sprung>120){e.role='hunt';e.huntU=e.cont[0]||e.sprungU;e.huntT=S.t;e.huntGo=0;}
+      else if(!e.sprung&&S.t-(e.ambT||(e.ambT=S.t))>420&&free(e)){const k=ekList(240).sort((a,b)=>b.t-a.t)[0];const site=trapSite(k);if(site&&site.n!==e.ambB){armyGoTo(e,site.cx,site.cy,'ambush');e.ambB=site.n;}e.ambT=S.t;}}
+    else if(e.role==='bait'){SP.add(e);if(e.cont.length&&!e.baitRun&&e.baitBack){e.baitRun=S.t;armyGoTo(e,e.baitBack.x,e.baitBack.y,'bait');}
+      else if(e.baitRun&&S.t-e.baitRun>90&&free(e)){e.role='';}}
+    else if(e.role==='feint'){SP.add(e);if(H.via&&A.some(c=>c.role==='carrier'&&c.viaDone)&&S.t-(e.feT||(e.feT=S.t))>240)e.role='';}
+    else if(e.role==='hunt'){const k=(S.ek||{})[e.huntU];
+      if(!k||S.t-k.t>150||S.t-e.huntT>300){e.role='';e.huntU=null;continue;} // lost the scent
+      SP.add(e);if(free(e)&&e.mode==='hold'&&S.t-(e.huntGo||0)>20){const p=k.b?BN(k.b):null;armyGoTo(e,p?p.cx:k.x,p?p.cy:k.y,'hunt');e.huntGo=S.t;}}}
+  if(S.t-T0<60)return SP;
+  // what it has learned: teams seen alone
+  const K=ekList(90);for(const k of K)if(!K.some(o=>o!==k&&Math.hypot(o.x-k.x,o.y-k.y)<180))H.iso[k.id]=S.t;
+  const habit=Object.keys(H.iso).length;
+  const busy=A.filter(e=>e.role==='hunt').length;if(busy>=Math.max(2,Math.ceil(A.length/2)))return SP;
+  let best=null;
+  for(const k of K){if(A.some(e=>e.role==='hunt'&&e.huntU===k.id))continue;
+    const iso=!K.some(o=>o!==k&&Math.hypot(o.x-k.x,o.y-k.y)<180),weak=k.men<=4||(k.sup||0)>60,open=!k.b;
+    const sc=(iso?2:0)+(weak?2:0)+(open?1:0)+(k.veh?1:0)+(T.droneHunt&&k.src==='uav'?1:0)+(habit>=3?1:0);
+    if(sc>=(T.huntMin||2)&&(!best||sc>best.sc))best={k,sc};}
+  if(!best)return SP;const k=best.k;
+  const pool=A.filter(e=>free(e)&&!SP.has(e)&&e.role!=='carrier'&&e.role!=='defuse'&&e.men>=e.max*.5&&Math.hypot(e.x-k.x,e.y-k.y)<520)
+    .sort((a,b)=>Math.hypot(a.x-k.x,a.y-k.y)-Math.hypot(b.x-k.x,b.y-k.y));
+  let men=0;const team=[];for(const e of pool){team.push(e);men+=e.men;if(men>=k.men*(T.huntSup||1.6)||team.length>=3)break;}
+  if(!team.length||men<k.men*(T.huntSup||1.6))return SP; // not enough men to win this fight: wait for a better chance
+  const p=k.b?BN(k.b):null,tx=p?p.cx:k.x,ty=p?p.cy:k.y;
+  // from different sides: each group comes from its own side, the second and third swing wider (a pincer)
+  team.forEach((e,i)=>{const a=Math.atan2(e.y-ty,e.x-tx)+[0,1.1,-1.1][i];const r=p?28:55;armyGoTo(e,tx+Math.cos(a)*r,ty+Math.sin(a)*r,'hunt');e.huntU=k.id;e.huntT=S.t;e.huntGo=S.t;SP.add(e);});
+  H.hunts++;
+  if(team.length>=2&&Math.random()<.4)say(INTEL(),T3(`Кобра-6, я Разведка. Перехват: противник стягивает несколько групп к квадрату ${cell(tx,ty)}. Приём.`,`צפע, כאן מודיעין. יירוט: האויב מרכז כמה חוליות לעבר משבצת ${cell(tx,ty)}. עבור.`,`Cobra-6, this is Intel. Intercept: the enemy is moving several groups towards grid ${cell(tx,ty)}. Over.`),[],{urgent:true});
+  return SP;}
 function setBriefHead(){setBriefBody();if(S.mission){missionBrief();return;}if(S.train){const c=codeTxt(S.city.seed),dn=L2(DIFF[S.diff||0]);$('#bTitle').textContent=HE?'מבצע אימון':(EN?("Training operation"):('Тренировочная операция'));$('#bMeta').textContent=HE?`קוד ${c} · פלוגת «צפע» · קושי: ${dn} · תחילה 02:00 · שחר 05:30`:(EN?(`Code ${c} · Cobra company · difficulty: ${dn.toLowerCase()} · start 02:00 · dawn 05:30`):(`Код ${c} · рота «Кобра» · сложность: ${dn.toLowerCase()} · начало 02:00 · рассвет 05:30`));$('#dTitle').textContent=HE?`סיכום אימון · ${c}`:(EN?(`Training debrief · ${c}`):(`Итоги тренировки · ${c}`));return;}
   const n=L2(S.opName||['Решет','רשת',"Reshet"]);
   $('#bTitle').textContent=HE?`פקודת מבצע: «${n}»`:(EN?(`Operation order: Operation ${n}`):(`Боевой приказ: операция «${n}»`));
@@ -1821,7 +1895,7 @@ function ekTick(dt){if(!S.mission)return;const A=alive().filter(e=>e.kind==='arm
     if(A.some(e=>e.cont.includes(u.id))||u.cont.some(id=>{const e=E_(id);return e&&e.kind==='army';}))src='fire';
     else for(const e of A){const d=Math.hypot(u.x-e.x,u.y-e.y),R=(u.veh?450:u.inB?0:(mv?260:160)*quiet)*(tacOf().eye||1);if(d<R&&Math.random()<.35*dt){src='eye';break;}}
     if(!src&&eu&&!eu.down&&!u.inB&&Math.hypot(u.x-eu.x,u.y-eu.y)<D.r&&Math.random()<(u.veh?.25:mv?.06:.02)*quiet*D.p*dt)src='uav';
-    if(src)K[u.id]={x:u.x,y:u.y,t:S.t,men:u.men,sup:u.sup||0,b:u.inB||0,src};}
+    if(src)K[u.id]={x:u.x,y:u.y,t:S.t,men:u.men,sup:u.sup||0,b:u.inB||0,veh:!!u.veh,src};}
   for(const id in K)if(S.t-K[id].t>900)delete K[id];}
 const ekList=age=>Object.entries(S.ek||{}).filter(([,k])=>S.t-k.t<age).map(([id,k])=>Object.assign({id},k));
 const ekNear=(p,R,age)=>ekList(age||180).some(k=>Math.hypot(k.x-p.x,k.y-p.y)<R);
@@ -2341,6 +2415,7 @@ function tick(dt){
     }}}
   // contacts
   for(const u of U){if(u.men<=0||u.wdHide>S.t)continue;for(const e of alive()){const d=hyp(e,u);let mode=null;
+    if(e.role==='ambush'&&!e.sprung&&e.mode==='hold'){if(d>60||!losUE(u,e))continue;e.sprung=S.t;e.sprungU=u.id;e.alert=true;u.sup=Math.min(100,(u.sup||0)+55);}
     if(u.inB&&e.bld===u.inB&&e.mode!=='move'){if(e.alert)mode='close';}
     else if(!u.inB){if(outside(e)&&d<150*(e.stl<1?Math.sqrt(e.stl):1)&&e.alert&&losUE(u,e))mode='street';else if(e.bld&&e.alert&&d<100&&losUE(u,e))mode='window';}
     else if(u.inB&&outside(e)&&d<120&&e.alert&&losUE(u,e))mode='street';
@@ -2360,7 +2435,7 @@ function tick(dt){
       if(m==='close'&&S.civ[u.inB]>0&&Math.random()<.0012*S.civ[u.inB]*dt){addCivW(u.inB);u.civHit=(u.civHit||0)+1;}}
     u.ammo=Math.max(0,u.ammo-.07*dt);noise(u.x,u.y,u.loud?300:70);}
   for(const e of alive()){if(!e.cont.length||e.mode==='flee')continue;if(!e.fired){e.fired=true;enemyShot(e);}const sh=1/e.cont.length;
-    for(const id of e.cont){const u=U_(id),m=u.cm[e.id];const cov=m==='close'?1:u.inB?bcov(u.inB):u.st==='cover'?1.1:Math.min(debCov(u.x,u.y)||1,u.st==='incover'?(u.cvK||.6):u.st==='hold'?(u.posCov||.8):u.st==='cordon'?.6:1);if(u.inB&&m!=='close')wpnFire(e,u.inB,sh,dt,u);u.sup=Math.min(100,(u.sup||0)+e.men*sh*cov*dt*2.2*(1+.2*kitOf(e).mg));if(m!=='close')glFire(e,u,dt,u.inB||0);u.acc+=(m==='close'?.0065*(u.surpT>0?.5:1)*(u.dogBonus?.65:1):.0028)*e.men*sh*cov*(u.uc?.8:1)*(u.rk||(2-(u.q||1)))*(e.q||1)*(e.sup>60?.5:1)*(m!=='close'&&kitOf(e).mk?1.12:1)*dt;}}
+    for(const id of e.cont){const u=U_(id),m=u.cm[e.id];const cov=m==='close'?1:u.inB?bcov(u.inB):u.st==='cover'?1.1:Math.min(debCov(u.x,u.y)||1,u.st==='incover'?(u.cvK||.6):u.st==='hold'?(u.posCov||.8):u.st==='cordon'?.6:1);if(u.inB&&m!=='close')wpnFire(e,u.inB,sh,dt,u);u.sup=Math.min(100,(u.sup||0)+e.men*sh*cov*dt*2.2*(1+.2*kitOf(e).mg));if(m!=='close')glFire(e,u,dt,u.inB||0);u.acc+=(m==='close'?(e.kind==='army'?.008:.0065)*(u.surpT>0?.5:1)*(u.dogBonus?.65:1):e.kind==='army'?.0045:.0028)*e.men*sh*cov /* a regular army shoots as well as we do; militants worse */*(u.uc?.8:1)*(u.rk||(2-(u.q||1)))*(e.q||1)*(e.sup>60?.5:1)*(m!=='close'&&kitOf(e).mk?1.12:1)*dt;}}
   for(const e of alive()){while(e.acc>=1&&e.men>0){e.acc-=1;
       if(e.leader&&(e.men===1||Math.random()<(e.cont.some(id=>U_(id).cm[e.id]==='close')?1:.35)/e.men)){e.leader=false;if(S.leader==='free'){S.leader='killed';S.body={x:e.x,y:e.y,rubble:false};const u=U_(e.cont[0]);if(u)say(u,(HE?(`צפע, כאן ${u.call}. «המהנדס» נוטרל. חוזר: «המהנדס» — חוסל.`):((EN?(`Cobra-6, this is ${u.call}. Objective "the Engineer" neutralized. I say again: "the Engineer" — killed.`):(`Кобра-6, я ${u.call}. Объект «Инженер» нейтрализован. Повторяю: «Инженер» — ликвидирован.`)))),[],{urgent:true,kobj:['eng',(HE?('חוסל'):((EN?("killed"):('ликвидирован'))))]});}}
       e.men--;S.stats.ek++;e.unrep=(e.unrep||0)+1;if(e.cont.length){const k=U_(e.cont[Math.floor(Math.random()*e.cont.length)]);e.lastK=k.id;k.kills=(k.kills||0)+1;if(k.inB&&k.inB===e.bld)k.bldEK=(k.bldEK||0)+1;}}

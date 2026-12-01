@@ -48,7 +48,7 @@ function ekTick(dt){if(!S.mission)return;const A=alive().filter(e=>e.kind==='arm
     if(A.some(e=>e.cont.includes(u.id))||u.cont.some(id=>{const e=E_(id);return e&&e.kind==='army';}))src='fire';
     else for(const e of A){const d=Math.hypot(u.x-e.x,u.y-e.y),R=(u.veh?450:u.inB?0:(mv?260:160)*quiet)*(tacOf().eye||1);if(d<R&&Math.random()<.35*dt){src='eye';break;}}
     if(!src&&eu&&!eu.down&&!u.inB&&Math.hypot(u.x-eu.x,u.y-eu.y)<D.r&&Math.random()<(u.veh?.25:mv?.06:.02)*quiet*D.p*dt)src='uav';
-    if(src)K[u.id]={x:u.x,y:u.y,t:S.t,men:u.men,sup:u.sup||0,b:u.inB||0,src};}
+    if(src)K[u.id]={x:u.x,y:u.y,t:S.t,men:u.men,sup:u.sup||0,b:u.inB||0,veh:!!u.veh,src};}
   for(const id in K)if(S.t-K[id].t>900)delete K[id];}
 const ekList=age=>Object.entries(S.ek||{}).filter(([,k])=>S.t-k.t<age).map(([id,k])=>Object.assign({id},k));
 const ekNear=(p,R,age)=>ekList(age||180).some(k=>Math.hypot(k.x-p.x,k.y-p.y)<R);

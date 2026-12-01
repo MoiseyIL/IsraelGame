@@ -47,12 +47,12 @@ function glFire(s,tgt,dt,b){const k=kitOf(s);if(!k.gl||s.men<2)return;if(s.glN==
 // bounds near the enemy, losses avoided. The South African part is a game interpretation: open sources describe the
 // weapons and the units, not a detailed doctrine.
 const TAC={
-  ru:{wd:.25,wdX:.1,boundM:150,boundS:8,near:250,supStop:80,lead:["stormv","bars","moto"],push:true,resume:5},
-  za:{wd:.4,wdX:.4,boundM:100,boundS:15,near:350,supStop:85,lead:["za_pf","za_sf"],scout:true,fm:true,clear:true,coWd:true,resume:10},
+  ru:{wd:.25,wdX:.1,boundM:150,boundS:8,near:250,supStop:80,lead:["stormv","bars","moto"],push:true,resume:5,huntMin:2,huntSup:1.4},
+  za:{wd:.4,wdX:.4,boundM:100,boundS:15,near:350,supStop:85,lead:["za_pf","za_sf"],scout:true,fm:true,clear:true,coWd:true,resume:10,huntMin:3,huntSup:1.8},
   // Ukraine, from open analyses of the war (RUSI, ISW): reconnaissance by drones before moving, small assault groups under
   // drone observation, commercial quadcopters down to small units, personnel preserved. In the game: the main body waits for
   // the drone's look at the objective, groups see further (eye), fire and movement, each group pulls back by its own losses.
-  ua:{wd:.3,wdX:.3,boundM:120,boundS:12,near:320,supStop:85,lead:["ua_razv","ua_sso"],scout:true,fm:true,droneFirst:true,eye:1.3,resume:8}};
+  ua:{wd:.3,wdX:.3,boundM:120,boundS:12,near:320,supStop:85,lead:["ua_razv","ua_sso"],scout:true,fm:true,droneFirst:true,eye:1.3,resume:8,huntMin:2,huntSup:1.6,droneHunt:true}};
 const tacOf=()=>TAC[(S&&S.nation)||'ru']||TAC.ru;
 const ARMY_BASE=1.6; // the same walking pace as our teams at the fast pace in town
 const ARMY_VEH=6; // motorcycles, buggies, Geckos in town (Duvdevan's car: 7)

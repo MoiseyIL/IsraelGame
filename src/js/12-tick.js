@@ -14,6 +14,7 @@ function tick(dt){
     }}}
   // contacts
   for(const u of U){if(u.men<=0||u.wdHide>S.t)continue;for(const e of alive()){const d=hyp(e,u);let mode=null;
+    if(e.role==='ambush'&&!e.sprung&&e.mode==='hold'){if(d>60||!losUE(u,e))continue;e.sprung=S.t;e.sprungU=u.id;e.alert=true;u.sup=Math.min(100,(u.sup||0)+55);}
     if(u.inB&&e.bld===u.inB&&e.mode!=='move'){if(e.alert)mode='close';}
     else if(!u.inB){if(outside(e)&&d<150*(e.stl<1?Math.sqrt(e.stl):1)&&e.alert&&losUE(u,e))mode='street';else if(e.bld&&e.alert&&d<100&&losUE(u,e))mode='window';}
     else if(u.inB&&outside(e)&&d<120&&e.alert&&losUE(u,e))mode='street';
@@ -33,7 +34,7 @@ function tick(dt){
       if(m==='close'&&S.civ[u.inB]>0&&Math.random()<.0012*S.civ[u.inB]*dt){addCivW(u.inB);u.civHit=(u.civHit||0)+1;}}
     u.ammo=Math.max(0,u.ammo-.07*dt);noise(u.x,u.y,u.loud?300:70);}
   for(const e of alive()){if(!e.cont.length||e.mode==='flee')continue;if(!e.fired){e.fired=true;enemyShot(e);}const sh=1/e.cont.length;
-    for(const id of e.cont){const u=U_(id),m=u.cm[e.id];const cov=m==='close'?1:u.inB?bcov(u.inB):u.st==='cover'?1.1:Math.min(debCov(u.x,u.y)||1,u.st==='incover'?(u.cvK||.6):u.st==='hold'?(u.posCov||.8):u.st==='cordon'?.6:1);if(u.inB&&m!=='close')wpnFire(e,u.inB,sh,dt,u);u.sup=Math.min(100,(u.sup||0)+e.men*sh*cov*dt*2.2*(1+.2*kitOf(e).mg));if(m!=='close')glFire(e,u,dt,u.inB||0);u.acc+=(m==='close'?.0065*(u.surpT>0?.5:1)*(u.dogBonus?.65:1):.0028)*e.men*sh*cov*(u.uc?.8:1)*(u.rk||(2-(u.q||1)))*(e.q||1)*(e.sup>60?.5:1)*(m!=='close'&&kitOf(e).mk?1.12:1)*dt;}}
+    for(const id of e.cont){const u=U_(id),m=u.cm[e.id];const cov=m==='close'?1:u.inB?bcov(u.inB):u.st==='cover'?1.1:Math.min(debCov(u.x,u.y)||1,u.st==='incover'?(u.cvK||.6):u.st==='hold'?(u.posCov||.8):u.st==='cordon'?.6:1);if(u.inB&&m!=='close')wpnFire(e,u.inB,sh,dt,u);u.sup=Math.min(100,(u.sup||0)+e.men*sh*cov*dt*2.2*(1+.2*kitOf(e).mg));if(m!=='close')glFire(e,u,dt,u.inB||0);u.acc+=(m==='close'?(e.kind==='army'?.008:.0065)*(u.surpT>0?.5:1)*(u.dogBonus?.65:1):e.kind==='army'?.0045:.0028)*e.men*sh*cov /* a regular army shoots as well as we do; militants worse */*(u.uc?.8:1)*(u.rk||(2-(u.q||1)))*(e.q||1)*(e.sup>60?.5:1)*(m!=='close'&&kitOf(e).mk?1.12:1)*dt;}}
   for(const e of alive()){while(e.acc>=1&&e.men>0){e.acc-=1;
       if(e.leader&&(e.men===1||Math.random()<(e.cont.some(id=>U_(id).cm[e.id]==='close')?1:.35)/e.men)){e.leader=false;if(S.leader==='free'){S.leader='killed';S.body={x:e.x,y:e.y,rubble:false};const u=U_(e.cont[0]);if(u)say(u,(HE?(`צפע, כאן ${u.call}. «המהנדס» נוטרל. חוזר: «המהנדס» — חוסל.`):((EN?(`Cobra-6, this is ${u.call}. Objective "the Engineer" neutralized. I say again: "the Engineer" — killed.`):(`Кобра-6, я ${u.call}. Объект «Инженер» нейтрализован. Повторяю: «Инженер» — ликвидирован.`)))),[],{urgent:true,kobj:['eng',(HE?('חוסל'):((EN?("killed"):('ликвидирован'))))]});}}
       e.men--;S.stats.ek++;e.unrep=(e.unrep||0)+1;if(e.cont.length){const k=U_(e.cont[Math.floor(Math.random()*e.cont.length)]);e.lastK=k.id;k.kills=(k.kills||0)+1;if(k.inB&&k.inB===e.bld)k.bldEK=(k.bldEK||0)+1;}}
