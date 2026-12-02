@@ -20,7 +20,7 @@ function say(u,text,chips,o){o=o||{};chips=(chips||[]).filter(c=>c.k!=='pos'&&!(
 const prOf=x=>x.pr!=null?x.pr:x.front?-1:x.urgent?0:x.out?1:3;
 // a team's own messages keep their order (a later urgent one never overtakes an earlier one of the same team)
 function qPut(m){const q=S.radio.q,p=prOf(m);let i=q.findIndex(x=>prOf(x)>p);if(i<0)i=q.length;
-  if(m.uid&&!m.front){let last=-1; /* only a team's short answer to an order skips its own older reports */q.forEach((x,k)=>{if(x.uid===m.uid)last=k;});if(i<=last)i=last+1;}q.splice(i,0,m);}
+  if(m.uid){let last=-1; /* a team's messages always keep their order (plain "Roger" answers no longer go on the air at all) */q.forEach((x,k)=>{if(x.uid===m.uid)last=k;});if(i<=last)i=last+1;}q.splice(i,0,m);}
 // the commander breaks in: his transmissions go first, ahead of everything waiting (the order reaches the team at once)
 function hq(text,act){const m={from:(HE?('צפע'):((EN?("Cobra-6"):('Кобра-6')))),out:true,text,act,chips:[],pr:-2};if(act){deliverHidden(m);return;}qPut(m);} /* an order takes effect at once and goes to the journal; general broadcasts stay on the air */
 function posChip(u){return{k:'pos',uid:u.id,x:u.x,y:u.y,label:(HE?(`${u.sh} ← ${cell(u.x,u.y)}${(bldAt(u.x,u.y,45)?' · מבנה '+bldAt(u.x,u.y,45).n:'')}`):((EN?(`${u.sh} → ${cell(u.x,u.y)}${(bldAt(u.x,u.y,45)?' · bldg '+bldAt(u.x,u.y,45).n:'')}`):(`${u.sh} → ${cell(u.x,u.y)}${(bldAt(u.x,u.y,45)?' · зд. '+bldAt(u.x,u.y,45).n:'')}`))))};}
@@ -58,7 +58,7 @@ function deliver(m){
 function radioStep(rdt){
   const R=S.radio;if(R.gap>0){R.gap-=rdt;return;}
   // 2. a busy net: routine reports (not urgent, not the commander's) whose team has nothing earlier waiting go out as text at once
-  if(R.q.length>=3){for(let k=0;k<R.q.length;k++){const x=R.q[k];if(x.out||x.crit||(prOf(x)<2&&!(x.front&&prOf(x)===-1)))continue; /* routine reports and the teams' short answers */if(x.uid&&R.q.slice(0,k).some(y=>y.uid===x.uid))continue;R.q.splice(k,1);k--;deliverText(x);}}
+  if(R.q.length>=3){for(let k=0;k<R.q.length;k++){const x=R.q[k];if(x.out||x.crit||(prOf(x)<2&&!(x.front&&prOf(x)===-1)))continue; /* routine reports and the teams' short answers */if(x.uid&&(R.cur&&R.cur.uid===x.uid||R.q.slice(0,k).some(y=>y.uid===x.uid)))continue;R.q.splice(k,1);k--;deliverText(x);}}
   // 3. a long queue: the net talks faster
   if(!R.cur){if(!R.q.length)return;R.cur=R.q.shift();R.prog=0;R.dur=clamp(.6+R.cur.text.length*.016,1,3.4)/(S.speed>=4?1.35:1)*(R.q.length>4?.6:1)*(R.cur.out?.7:1); /* the commander speaks briskly */R.cur.t=S.t;liveStart(R.cur);if(R.cur.out)beep();squelch();setHiss(!R.cur.out);lamp(R.cur.out?'tx':'rx');}
   R.prog+=rdt;liveUpdate(R.cur,Math.min(1,R.prog/R.dur));

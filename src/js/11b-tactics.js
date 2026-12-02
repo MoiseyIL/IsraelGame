@@ -27,6 +27,7 @@ function critRender(){let el=document.getElementById('crit');if(!el){el=document
     `<div class="cbar"><i style="width:${(100*r.left/CRIT_T).toFixed(1)}%"></i></div><div class="cleft">${esc(T3('Без ответа','בלי תשובה','No answer'))}: ${esc(r.btns[r.def].t)}${S.speed<=0?' · '+esc(T3('игра на паузе','המשחק מושהה','game paused')):''}</div>`;
   el.querySelectorAll('[data-ci]').forEach(b=>b.onclick=()=>critAnswer(r,+b.dataset.ci));}
 const critOf=uid=>CRIT.some(r=>r.uid===uid);
+const critPending=uid=>critOf(uid)||S.radio.q.some(m=>m.uid===uid&&m.crit&&m.crit!==true);
 // map: a pulsing red ring around a team that waits for your decision
 function drawCritRings(c){if(!CRIT.length)return;const ph=(performance.now()/700)%1;for(const r of CRIT){if(!r.uid)continue;const m=S.marks.own[r.uid];if(!m)continue;const [sx,sy]=toS(m.x,m.y);
   c.save();c.strokeStyle=`rgba(226,38,38,${(1-ph).toFixed(2)})`;c.lineWidth=3;c.beginPath();c.arc(sx,sy,18+ph*18,0,7);c.stroke();c.strokeStyle='#e22626';c.lineWidth=2;c.beginPath();c.arc(sx,sy,18,0,7);c.stroke();c.restore();}}
@@ -42,7 +43,7 @@ function findFirePos(u,en){const e0=en.reduce((a,e)=>!a||Math.hypot(e.x-u.x,e.y-
     const deb=debCov(x,y),wall=bldAt(x,y,8);const cov=deb?Math.min(deb,.55):wall?.6:0;if(!cov)continue;const sc=cov+r*.004;if(!best||sc<best[4])best=[x,y,null,cov,sc];}
   return best;}
 const ftGoing=u=>u.resume&&['move','assault','cordon','search'].includes(u.resume.st);
-function ftAsk(u,en,ratio){u.ftPend=1;const e0=en[0],no=tgtNo(e0),n=en.reduce((s,e)=>s+e.men,0);
+function ftAsk(u,en,ratio){if(critPending(u.id))return; /* one question at a time */u.ftPend=1;const e0=en[0],no=tgtNo(e0),n=en.reduce((s,e)=>s+e.men,0);
   const w=e0.bld&&!outside(e0)?T3(`в здании ${e0.bld}`,`במבנה ${e0.bld}`,`in building ${e0.bld}`):placeTxt(e0.x,e0.y);
   const pick=(m,txt)=>()=>{u.ftPend=0;u.ftMode=m;u.ftT=S.t;chq(txt);u.decT=S.t+3;}; /* the team acts on its next decision, after the order is on the air */
   critSay(u,T3(`Кобра-6, я ${u.call}! На пути противник: цель ${no}, ${w}, ${cnt(n)}. ${ratio>=.8?'Силы равны или наши больше':'Противник сильнее'}. Пробиваться, обходить или ждать? Приём.`,
@@ -53,11 +54,11 @@ function ftAsk(u,en,ratio){u.ftPend=1;const e0=en[0],no=tgtNo(e0),n=en.reduce((s
       {t:T3('Обходить','לעקוף','Go around'),fn:pick('bypass',T3(`${u.call}, я Кобра-6. Обходить. Приём.`,`${u.call}, כאן צפע. לעקוף. עבור.`,`${u.call}, this is Cobra-6. Go around. Over.`))},
       {t:T3('Ждать','לחכות','Wait'),fn:pick('wait',T3(`${u.call}, я Кобра-6. Держать позицию, ждать. Приём.`,`${u.call}, כאן צפע. להחזיק עמדה ולחכות. עבור.`,`${u.call}, this is Cobra-6. Hold the position and wait. Over.`))}]}));}
 // "can't get around": the streets are under fire — the commander decides (default: hold on)
-function stuckAsk(u,e){if(u.stuckRep)return;u.stuckRep=1;u.ftMode=null;const back=wdBack(u);
+function stuckAsk(u,e){if(u.stuckRep||critPending(u.id))return;u.stuckRep=1;u.ftMode=null;const back=wdBack(u);
   critSay(u,STUCK_TXT(u,e),critReq({key:'st'+u.id,def:1,valid:()=>u.men>1,btns:[
     {t:T3('Пробиваться','לפרוץ','Fight through'),fn:()=>{chq(T3(`${u.call}, я Кобра-6. Пробиваться огнём и перебежками. Приём.`,`${u.call}, כאן צפע. לפרוץ באש ובדילוגים. עבור.`,`${u.call}, this is Cobra-6. Fight through by fire and movement. Over.`));u.ftMode='push';u.ftT=S.t;u.byp=0;u.stuckRep=0;}},
     {t:T3('Держаться','להחזיק','Hold on'),fn:()=>{chq(T3(`${u.call}, я Кобра-6. Держаться. Приём.`,`${u.call}, כאן צפע. להחזיק מעמד. עבור.`,`${u.call}, this is Cobra-6. Hold on. Over.`));u.ftMode='wait';u.ftT=S.t;}},
-    {t:T3('Отойти','לסגת','Withdraw'),fn:()=>{chq(T3(`${u.call}, я Кобра-6. Отходить: ${placeTxt(back.x,back.y)}. Приём.`,`${u.call}, כאן צפע. לסגת: ${placeTxt(back.x,back.y)}. עבור.`,`${u.call}, this is Cobra-6. Withdraw: ${placeTxt(back.x,back.y)}. Over.`));orderExec(u,{kind:'retreat',x:back.x,y:back.y});}}]}));}
+    {t:T3('Отойти','לסגת','Withdraw'),fn:()=>{chq(T3(`${u.call}, я Кобра-6. Отходить: ${placeTxt(back.x,back.y)}. Приём.`,`${u.call}, כאן צפע. לסגת: ${placeTxt(back.x,back.y)}. עבור.`,`${u.call}, this is Cobra-6. Withdraw: ${placeTxt(back.x,back.y)}. Over.`));orderExec(u,{kind:'retreat',x:back.x,y:back.y,fromCard:true});}}]}));}
 function ftBypass(u){const en=(u.threats||[]).map(E_).filter(e=>e&&e.men>0);u.avoid=u.avoid||[];
   // too close to slip away, or already tried twice: no detour exists
   if(en.some(e=>Math.hypot(e.x-u.x,e.y-u.y)<60)||(u.byp||0)>=2){stuckAsk(u,en[0]||{x:u.x,y:u.y,bld:0});return;}
@@ -85,6 +86,7 @@ function wdHelpers(u){return infs().filter(v=>v!==u&&v.men>1&&v.st!=='broken'&&v
 const inCircle=v=>S.mission&&S.obj&&Math.hypot(v.x-S.obj.x,v.y-S.obj.y)<HOLD_R?1:0;
 const wdBack=u=>{const B=S.ourBase;if(!B)return{x:u.x,y:Math.min(MHm-20,u.y+250)};const dx=B.x-u.x,dy=B.y-u.y,d=Math.hypot(dx,dy)||1,r=Math.min(d,250);return{x:u.x+dx/d*r,y:u.y+dy/d*r};};
 function wdAsk(u,a,k,quiet){const H=wdHelpers(u),pt={x:a.x,y:a.y},evac=u.men<=1;k=(k||0)%Math.max(1,H.length);const h=H[k],auto=!!a.auto;
+  if(a.fromCard){if(H[0])wdGo(u,H[0],pt);else if(evac)angelTo(u);else orderExec(u,Object.assign({},a,{plain:true}));return;}
   const self=()=>{chq(T3(`${u.call}, я Кобра-6. Отходить самостоятельно. Приём.`,`${u.call}, כאן צפע. לסגת בכוחות עצמכם. עבור.`,`${u.call}, this is Cobra-6. Withdraw on your own. Over.`));orderExec(u,Object.assign({},a,{plain:true}));};
   const hold=()=>chq(T3(`${u.call}, я Кобра-6. Держаться. Приём.`,`${u.call}, כאן צפע. להחזיק מעמד. עבור.`,`${u.call}, this is Cobra-6. Hold on. Over.`));
   if(!h){const r=critReq({key:'wd'+u.id,valid:()=>u.men+u.wounded>0,btns:evac?[{t:T3('Вызвать Ангела','להזעיק ינשוף','Call Angel'),fn:()=>angelTo(u)},{t:T3('Держаться','להחזיק','Hold on'),fn:hold}]:[{t:T3('Отходить сами','לסגת לבד','Withdraw alone'),fn:self},{t:T3('Держаться','להחזיק','Hold on'),fn:hold}]});
