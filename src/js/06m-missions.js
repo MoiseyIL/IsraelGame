@@ -165,8 +165,10 @@ function armyCommand(){if(CPLAN.st==='wait')return; /* Claude is still thinking 
   const free=e=>!e.cont.length&&e.mode!=='plant'&&e.mode!=='defuse';
   const nearO=e=>Math.hypot(e.x-O.x,e.y-O.y);
   // our charge is ticking: everyone converges, the sappers defuse
-  if(S.charge.us){const def=A.filter(e=>e.sap)[0]||A.reduce((a,e)=>!a||nearO(e)<nearO(a)?e:a,null);
-    for(const e of A){if(!free(e))continue;if(e===def){if(nearO(e)>25)armyGoTo(e,O.x,O.y,'defuse');else{e.mode='defuse';e.role='defuse';}}else if(nearO(e)>140)armyGoTo(e,O.x+(e.x-O.x)*.3,O.y+(e.y-O.y)*.3,'support');}return;}
+  if(S.charge.us){const fit=A.filter(e=>e.men>=Math.max(3,e.max*.5)),def=A.find(e=>e.role==='defuse'&&e.men>2)||fit.filter(e=>e.sap)[0]||(fit.length?fit:A).reduce((a,e)=>!a||nearO(e)<nearO(a)?e:a,null);
+    for(const e of A){if(['ambush','bait','feint','post','hunt'].includes(e.role)){e.role='';e.ambB=0;}if(!free(e))continue;
+      if(e===def){if(nearO(e)>25)armyGoTo(e,O.x,O.y,'defuse');else{e.mode='defuse';e.role='defuse';}}
+      else if(nearO(e)>55&&(e.mode==='hold'||nearO(e)>140)&&S.t-(e.supGo||-1e9)>30){e.supGo=S.t;armyGoTo(e,O.x+(e.x-O.x)*.3,O.y+(e.y-O.y)*.3,'support');}}return;}
   // their charge is ticking: hold strongpoints around the objective
   if(S.charge.them){const pts=ringPoints(A.length,60,150,-1);A.forEach((e,i)=>{if(!free(e))return;if(e.mode==='hold'&&nearO(e)<190)return;armyGoTo(e,pts[i][0],pts[i][1],'defend');});return;}
   // hunting and the battle plan (06n): those groups are out of the race logic

@@ -1371,8 +1371,10 @@ function armyCommand(){if(CPLAN.st==='wait')return; /* Claude is still thinking 
   const free=e=>!e.cont.length&&e.mode!=='plant'&&e.mode!=='defuse';
   const nearO=e=>Math.hypot(e.x-O.x,e.y-O.y);
   // our charge is ticking: everyone converges, the sappers defuse
-  if(S.charge.us){const def=A.filter(e=>e.sap)[0]||A.reduce((a,e)=>!a||nearO(e)<nearO(a)?e:a,null);
-    for(const e of A){if(!free(e))continue;if(e===def){if(nearO(e)>25)armyGoTo(e,O.x,O.y,'defuse');else{e.mode='defuse';e.role='defuse';}}else if(nearO(e)>140)armyGoTo(e,O.x+(e.x-O.x)*.3,O.y+(e.y-O.y)*.3,'support');}return;}
+  if(S.charge.us){const fit=A.filter(e=>e.men>=Math.max(3,e.max*.5)),def=A.find(e=>e.role==='defuse'&&e.men>2)||fit.filter(e=>e.sap)[0]||(fit.length?fit:A).reduce((a,e)=>!a||nearO(e)<nearO(a)?e:a,null);
+    for(const e of A){if(['ambush','bait','feint','post','hunt'].includes(e.role)){e.role='';e.ambB=0;}if(!free(e))continue;
+      if(e===def){if(nearO(e)>25)armyGoTo(e,O.x,O.y,'defuse');else{e.mode='defuse';e.role='defuse';}}
+      else if(nearO(e)>55&&(e.mode==='hold'||nearO(e)>140)&&S.t-(e.supGo||-1e9)>30){e.supGo=S.t;armyGoTo(e,O.x+(e.x-O.x)*.3,O.y+(e.y-O.y)*.3,'support');}}return;}
   // their charge is ticking: hold strongpoints around the objective
   if(S.charge.them){const pts=ringPoints(A.length,60,150,-1);A.forEach((e,i)=>{if(!free(e))return;if(e.mode==='hold'&&nearO(e)<190)return;armyGoTo(e,pts[i][0],pts[i][1],'defend');});return;}
   // hunting and the battle plan (06n): those groups are out of the race logic
@@ -1572,7 +1574,9 @@ function pickPlan(){const w=PLAN_W[S.nation]||PLAN_W.ru;let r=Math.random(),acc=
 // a building beside our likely route: the line from our start line to the objective, about half way
 function trapSite(from){const O=S.obj,B=from||S.ourBase;if(!B)return null;const px=B.x+(O.x-B.x)*.72,py=B.y+(O.y-B.y)*.72,dx=O.x-B.x,dy=O.y-B.y,l=Math.hypot(dx,dy)||1;
   let best=null;for(const b of BL){if(S.destroyed[b.n]||S.enemies.some(e=>!e.gone&&e.bld===b.n))continue;const d=Math.hypot(b.cx-px,b.cy-py);if(d>140)continue;
-    const off=Math.abs((b.cx-B.x)*dy-(b.cy-B.y)*dx)/l;if(off<18||off>70)continue;const sc=d+Math.abs(off-35);if(!best||sc<best.sc)best={b,sc};}
+    const off=Math.abs((b.cx-B.x)*dy-(b.cy-B.y)*dx)/l;if(off<18||off>70)continue;
+    if((b.cx-O.x)*(S.ourBase.x-O.x)+(b.cy-O.y)*(S.ourBase.y-O.y)<=0)continue; /* beyond the objective: nobody of ours comes that way */
+    const sc=d+Math.abs(off-35);if(!best||sc<best.sc)best={b,sc};}
   return best&&best.b;}
 function hpInit(A){const H=S.hp={plan:pickPlan(),t0:S.t,iso:{},hunts:0};const O=S.obj,T=tacOf();
   const pool=A.filter(e=>e.role!=='carrier'&&e.role!=='defuse');if(!pool.length){H.plan='none';return;}
@@ -1594,7 +1598,10 @@ function hunterCommand(A,free){const SP=new Set();if(!S.obj)return SP;const T=ta
     if(e.role==='ambush'){SP.add(e);
       // sprung long ago, or nobody came for 7 minutes: it becomes a hunter of whoever it fought, or moves its trap to the route we take now
       if(e.sprung&&S.t-e.sprung>120){e.role='hunt';e.huntU=e.cont[0]||e.sprungU;e.huntT=S.t;e.huntGo=0;}
-      else if(!e.sprung&&S.t-(e.ambT||(e.ambT=S.t))>420&&free(e)){const k=ekList(240).sort((a,b)=>b.t-a.t)[0];const site=trapSite(k);if(site&&site.n!==e.ambB){armyGoTo(e,site.cx,site.cy,'ambush');e.ambB=site.n;}e.ambT=S.t;}}
+      else if(!e.sprung&&S.t-(e.ambT||(e.ambT=S.t))>420&&free(e)){const k=ekList(240).sort((a,b)=>b.t-a.t)[0];
+        // we are already at the objective: nobody will walk into this trap any more, the group joins the fight
+        if(k&&Math.hypot(k.x-S.obj.x,k.y-S.obj.y)<200){e.role='';e.ambB=0;SP.delete(e);continue;}
+        const site=trapSite(k);if(site&&site.n!==e.ambB){armyGoTo(e,site.cx,site.cy,'ambush');e.ambB=site.n;}e.ambT=S.t;}}
     else if(e.role==='bait'){SP.add(e);if(e.cont.length&&!e.baitRun&&e.baitBack){e.baitRun=S.t;armyGoTo(e,e.baitBack.x,e.baitBack.y,'bait');}
       else if(e.baitRun&&S.t-e.baitRun>90&&free(e)){e.role='';}}
     else if(e.role==='post'){SP.add(e);if(S.t-(e.postT||0)>480&&!e.cont.length)e.role='';} // Claude's overwatch post: held for 8 minutes
@@ -1698,9 +1705,9 @@ function hpInitClaude(A){const P=S.cplan,O=S.obj,H=S.hp={plan:'claude',t0:S.t,is
 //   normal  — goes straight for the ring, plants after 8 s of a clear circle, helps; sometimes leaves one team alone on a flank;
 //   hasty   — everyone at once, plants at the first chance, does not help, often leaves a team alone, always pushes through.
 const OAI_ST={
-  careful:{stage:1,clear:20,scan:60,bat:.5,help:1,slip:0,back:0},
-  normal:{stage:0,clear:8,scan:90,bat:.4,help:1,slip:.35,back:1},
-  hasty:{stage:0,clear:0,scan:180,bat:.25,help:0,slip:.7,back:1}};
+  careful:{stage:1,clear:20,scan:120,bat:.5,help:1,slip:0,back:0},
+  normal:{stage:0,clear:8,scan:180,bat:.4,help:1,slip:.35,back:1},
+  hasty:{stage:0,clear:0,scan:240,bat:.25,help:0,slip:.7,back:1}};
 const OAI_N={careful:['осторожный','זהיר','careful'],normal:['обычный','רגיל','normal'],hasty:['торопыга','נמהר','hasty']};
 const oaiOn=()=>!!(S.mission&&OAI_ST[S.ourAI]&&S.started&&!S.over);
 function oaiNote(t){deliverHidden({from:T3('ИИ','בינה','AI'),out:true,text:t,chips:[],ai:true});}
@@ -1742,22 +1749,23 @@ function oaiRingGo(U,P,A){const O=S.obj,R=oaiRing();let bi=0;A.phase='ring';A.ri
     if(fb&&fb.d<70){slip=rest[rest.length-1];oaiOrd(slip,'occupy',fb.b.cx,fb.b.cy,fb.b.n,T3(`один на фланг, здание ${fb.b.n}: прикрывает ${s*px>0?'восток':'запад'}`,`לבד לאגף, מבנה ${fb.b.n}: מחפה על ה${s*px>0?'מזרח':'מערב'}`,`alone to the flank, building ${fb.b.n}: covers the ${s*px>0?'east':'west'}`));}}
   rest.filter(u=>u!==slip).forEach((u,i)=>{const b=R[bi];
     if(!u.veh&&b){bi++;oaiOrd(u,'occupy',b.cx,b.cy,b.n,i?'':T3('занимаем кольцо домов вокруг объекта','תופסים את טבעת הבתים סביב היעד','we take the ring of houses round the objective'));}
+    else if(u.veh){u.oai.carWait={x:O.x+(i-1)*16,y:O.y+HOLD_R-10};oaiNote(`${u.call} — ${T3('машина ждёт, пока пешие подойдут к кольцу','הרכב מחכה עד שהרגליים יגיעו לטבעת','the car waits until the foot teams reach the ring')}`);}
     else oaiOrd(u,'move',O.x+(i-1)*16,O.y+HOLD_R-10);});
   if(!P.stage)oaiCarGo(A,'');}
 // nothing going on round the team: no fight, no decision on a card in force, no fresh order or card
 function oaiCalm(u,s){const o=u.oai||{};return!u.cont.length&&!u.ftMode&&!critPending(u.id)&&S.t-(o.ordT||-1e9)>s&&S.t-(o.cardT||-1e9)>90&&S.t-(u.contT||-1e9)>45;}
-function oaiCarGo(A,why){const u=U_(A.car),O=S.obj;if(!u||u.men<=1)return;A.carGo=S.t;const v=A.via&&!A.viaDone?A.via:null,p=v||{x:O.x,y:O.y+8};
+function oaiCarGo(A,why){const u=U_(A.car),O=S.obj;if(!u||u.men<=1)return;A.carGo=S.t;for(const x of infs())x.carry=x===u&&!S.charge.us;const v=A.via&&!A.viaDone?A.via:null,p=v||{x:O.x,y:O.y+8};
   oaiOrd(u,'move',p.x,p.y,0,v?(why?why+'; ':'')+T3('в обход, через ','בעקיפה, דרך ','round the flank, via ')+cell(v.x,v.y):why);
   for(const e of infs())if(e.oai&&e.oai.escort&&e.men>1&&e!==u)oaiOrd(e,'move',p.x+14,p.y+14,0,'');}
 // someone else carries the charge now
-function oaiNewCar(A,U){const O=S.obj,c=U.filter(u=>u.men>=3&&!u.veh&&u.st!=='retreat').sort((a,b)=>oaiD(a,O)-oaiD(b,O))[0];if(!c)return;const old=U_(A.car);A.car=c.id;A.carGo=0;
+function oaiNewCar(A,U){const O=S.obj,c=U.filter(u=>u.men>=3&&!u.veh&&u.st!=='retreat').sort((a,b)=>oaiD(a,O)-oaiD(b,O))[0];if(!c)return;const old=U_(A.car);if(old)old.carry=false;A.car=c.id;A.carGo=0;
   oaiNote(T3(`${old?old.call+' выбит, ':''}заряд теперь у ${c.call}`,`${old?old.call+' נפגע, ':''}המטען עכשיו אצל ${c.call}`,`${old?old.call+' is knocked out, ':''}${c.call} has the charge now`));}
 function oaiTick(){if(!oaiOn()||S.t<(S.oaiT||0)||OCP.st==='wait')return;S.oaiT=S.t+5;const P=oaiP(),O=S.obj,U=infs().filter(u=>u.men>0);if(!U.length)return;
-  U.forEach(u=>{u.oai=u.oai||{};u.max0=u.max0||u.men+u.wounded;});
+  U.forEach(u=>{u.oai=u.oai||{};u.max0=u.max0||u.men+u.wounded;if(S.charge.us)u.carry=false;});
   const A=S.oai||(S.oai=oaiStart(U,P));while(CRIT.length&&CRIT[0])oaiCard(CRIT[0]);
   const E=oaiEn(120),inC=E.filter(k=>oaiD(k,O)<HOLD_R+10);
   // the Hawk: where the danger is, else the objective; on a battery change the careful one asks for the satellite
-  if(S.t-(A.scanT||-1e9)>P.scan){A.scanT=S.t;const near=E.filter(k=>U.some(u=>oaiD(u,k)<250)).sort((a,b)=>b.men-a.men)[0],p=near||O;
+  if(S.t-(A.scanT||-1e9)>P.scan&&!(S.uav&&S.uav.scan)){A.scanT=S.t;const near=E.filter(k=>U.some(u=>oaiD(u,k)<250)).sort((a,b)=>b.men-a.men)[0],p=near||O;
     if(uavUp())hq(T3(`Ястреб, я Кобра-6. Просканировать район: квадрат ${cell(p.x,p.y)}. Цели на карте — подтвердить или снять, новые — доложить. Приём.`,`זיק, כאן צפע. סרוק את האזור: משבצת ${cell(p.x,p.y)}. את המטרות במפה — לאמת או להוריד, חדשות — לדווח. עבור.`,`Hawk, this is Cobra-6. Scan the area: grid ${cell(p.x,p.y)}. Confirm or clear the targets on the map, report new ones. Over.`),{k:'scan',x:p.x,y:p.y});
     else if(P.stage&&S.t-(A.satT||-1e9)>300){A.satT=S.t;hq(T3(`Разведка, я Кобра-6. Ястреб на смене батареи. Прошу снимок со спутника: квадрат ${cell(p.x,p.y)}. Приём.`,`מודיעין, כאן צפע. זיק בהחלפת סוללה. מבקש צילום לוויין: משבצת ${cell(p.x,p.y)}. עבור.`,`Intel, this is Cobra-6. Hawk is changing its battery. Request a satellite picture: grid ${cell(p.x,p.y)}. Over.`),{k:'sat',x:p.x,y:p.y});}}
   // the careful one: everyone at the gathering point (or 2.5 minutes), then the ring
@@ -1770,7 +1778,8 @@ function oaiTick(){if(!oaiOn()||S.t<(S.oaiT||0)||OCP.st==='wait')return;S.oaiT=S
   if(car&&!S.charge.us&&!S.charge.them&&car.st==='hold'&&oaiD(car,O)<40){
     if(inC.length){A.clear0=null;}else{if(A.clear0==null)A.clear0=S.t;
       if(S.t-A.clear0>=P.clear&&S.t-(A.plantT||-1e9)>30){A.plantT=S.t;oaiAct(car,'mplant',P.clear?T3(`в круге чисто ${P.clear} с — ставим заряд`,`העיגול נקי ${P.clear} שנ׳ — מציבים מטען`,`the circle has been clear for ${P.clear} s — planting`):T3('ставим заряд сразу','מציבים מטען מיד','planting at once'));}}}
-  else if(car&&!S.charge.us&&A.carGo&&car.st==='hold'&&oaiD(car,O)>=40&&oaiCalm(car,60))oaiCarGo(A,''); // stopped on the way: go on
+  else if(car&&!S.charge.us&&A.carGo&&car.st==='hold'&&oaiD(car,O)>=40&&oaiCalm(car,60))oaiCarGo(A,'');
+  else if(car&&!S.charge.us&&A.carGo&&(car.occupy||car.st==='assault')&&oaiD(car,O)>=40&&!car.cont.length&&!critPending(car.id)&&S.t-(car.oai.ordT||0)>20)oaiCarGo(A,T3('носитель отвлёкся — назад к объекту','נושא המטען הוסח — חזרה ליעד','the carrier was drawn away — back to the objective')); // stopped on the way: go on
   // the enemy's charge: the nearest fit team defuses, one more into the circle
   if(S.charge.them){const df=U_(A.df);if(!df||df.men<=1||df.st==='retreat'){const c=U.filter(u=>u.men>=3&&u.st!=='retreat').sort((a,b)=>oaiD(a,O)-oaiD(b,O));
       if(c[0]){A.df=c[0].id;oaiAct(c[0],'mdefuse',T3('заряд противника на объекте — обезвреживаем','מטען האויב ביעד — מנטרלים','the enemy charge is on the objective — defusing'));
@@ -1778,12 +1787,14 @@ function oaiTick(){if(!oaiOn()||S.t<(S.oaiT||0)||OCP.st==='wait')return;S.oaiT=S
   // known enemy in the circle and none of ours there: the nearest free team goes in
   if(inC.length&&!U.some(u=>oaiD(u,O)<HOLD_R)&&S.t-(A.circT||-1e9)>30){const c=U.filter(u=>u.men>=3&&u.st!=='retreat'&&u.id!==A.car).sort((a,b)=>oaiD(a,O)-oaiD(b,O))[0];
     if(c){A.circT=S.t;oaiOrd(c,'move',O.x,O.y+10,0,T3(`в круге противник (цель ${inC[0].no}), выбить`,`בעיגול יש אויב (מטרה ${inC[0].no}), לפנות אותו`,`enemy in the circle (target ${inC[0].no}): drive it out`));}}
+  {const foot=U.filter(u=>!u.veh&&u.oai.goal&&!u.oai.reserve),at=foot.filter(u=>oaiD(u,u.oai.goal)<80).length;
+    for(const u of U)if(u.oai.carWait&&(at>=Math.ceil(foot.length/2)||S.t-A.ringT>240)){const p=u.oai.carWait;u.oai.carWait=null;oaiOrd(u,'move',p.x,p.y,0,T3('пешие у кольца — машина выдвигается','הרגליים בטבעת — הרכב יוצא','the foot teams are at the ring — the car moves up'));}}
   for(const u of U){const o=u.oai,mx=u.max0;
     // battered in a fight: pull back towards the start line (the game itself asks who covers)
     if(!o.wd&&u.st!=='retreat'&&u.cont.length&&u.men<=mx*P.bat&&u.id!==A.df){o.wd=S.t;const B=S.ourBase,d=Math.hypot(B.x-u.x,B.y-u.y)||1;
       oaiOrd(u,'retreat',u.x+(B.x-u.x)/d*150,u.y+(B.y-u.y)/d*150,0,T3(`потери (в строю ${u.men} из ${mx}) — отходит`,`אבדות (כשירים ${u.men} מתוך ${mx}) — נסוג`,`losses (${u.men} of ${mx} fit) — pulling back`));continue;}
     // back into the fight after two quiet minutes
-    if(o.wd&&P.back&&!u.cont.length&&S.t-o.wd>120&&u.men>=3&&o.goal&&u.st==='hold'){o.wd=0;oaiOrd(u,o.goal.kind,o.goal.x,o.goal.y,o.goal.b,T3('отдышались — назад на позицию','התאוששו — חזרה לעמדה','caught its breath — back to its position'));continue;}
+    if(o.wd&&P.back&&!u.cont.length&&S.t-o.wd>120&&u.men>=Math.max(3,mx*.5)&&u.wounded<=1&&o.goal&&u.st==='hold'){o.wd=0;oaiOrd(u,o.goal.kind,o.goal.x,o.goal.y,o.goal.b,T3('отдышались — назад на позицию','התאוששו — חזרה לעמדה','caught its breath — back to its position'));continue;}
     if(o.wd)continue;
     // a team in trouble: a free team nearby comes to help
     if(P.help&&u.cont.length&&S.t-(o.helpT||-1e9)>90){const foe=E.filter(k=>oaiD(k,u)<160).reduce((s,k)=>s+k.men,0);
@@ -1806,7 +1817,7 @@ function oaiLine(){if(S.ourAI==='claude')return S.over?ocpNote():T3('Нашей 
 // covers a flank, who stays in reserve, whether to gather first, how long the circle must be clear before planting, whether
 // teams help each other and how boldly to answer the red cards. The AI above then fights by it. Checked like the enemy's plan.
 var OCP={st:'off'};
-OAI_ST.claude={stage:0,clear:8,scan:90,bat:.4,help:1,slip:0,back:1};OAI_N.claude=['Claude','Claude','Claude'];
+OAI_ST.claude={stage:0,clear:8,scan:180,bat:.4,help:1,slip:0,back:1};OAI_N.claude=['Claude','Claude','Claude'];
 OAI_ST.hasty.bold=1;
 const OCP_TASKS=['carrier','occupy','overwatch','escort','reserve'];
 function ocpPrompt(){const O=S.obj,lang=HE?'Hebrew':EN?'English':'Russian',me=cpRel(S.ourBase.x,S.ourBase.y),them=cpRel(S.enBase.x,S.enBase.y);
@@ -1841,7 +1852,7 @@ function ocpApply(p){const ids=new Set(infs().map(u=>u.id)),bOk=n=>Number.isInte
 function ocpSkip(){if(OCP.ctl)try{OCP.ctl.abort();}catch(e){}ocpFail('skipped');}
 // the style in force: Claude's plan sets the numbers, without a plan Claude's seat is played as "normal"
 function oaiP(){if(S.ourAI!=='claude')return OAI_ST[S.ourAI];const P=S.ocp;if(!P)return OAI_ST.normal;
-  return{stage:P.approach==='gather'?1:0,clear:P.clear,scan:90,bat:.4,help:P.help?1:0,slip:0,back:1,bold:P.bold};}
+  return{stage:P.approach==='gather'?1:0,clear:P.clear,scan:180,bat:.4,help:P.help?1:0,slip:0,back:1,bold:P.bold};}
 function ocpNote(){if(S.ourAI!=='claude')return'';if(S.ocp)return T3(`Нашей стороной командовал Claude. Его замысел: ${S.ocp.intent||'—'}`,`בצד שלנו פיקד Claude. התוכנית שלו: ${S.ocp.intent||'—'}`,`Our side was commanded by Claude. Its plan: ${S.ocp.intent||'—'}`);
   return T3(`Нашей стороной командовал ИИ игры (Claude ${OCP.why==='skipped'?'пропущен':'недоступен'}).`,`בצד שלנו פיקדה הבינה של המשחק (Claude ${OCP.why==='skipped'?'דולג':'לא זמין'}).`,`Our side was commanded by the game AI (Claude ${OCP.why==='skipped'?'skipped':'unavailable'}).`);}
 function setBriefHead(){setBriefBody();if(S.mission){missionBrief();return;}if(S.train){const c=codeTxt(S.city.seed),dn=L2(DIFF[S.diff||0]);$('#bTitle').textContent=HE?'מבצע אימון':(EN?("Training operation"):('Тренировочная операция'));$('#bMeta').textContent=HE?`קוד ${c} · פלוגת «צפע» · קושי: ${dn} · תחילה 02:00 · שחר 05:30`:(EN?(`Code ${c} · Cobra company · difficulty: ${dn.toLowerCase()} · start 02:00 · dawn 05:30`):(`Код ${c} · рота «Кобра» · сложность: ${dn.toLowerCase()} · начало 02:00 · рассвет 05:30`));$('#dTitle').textContent=HE?`סיכום אימון · ${c}`:(EN?(`Training debrief · ${c}`):(`Итоги тренировки · ${c}`));return;}
@@ -2467,7 +2478,7 @@ function leaderDecide(u){
   const tgt=en.find(e=>e.bld&&!outside(e)&&!BN(e.bld).prot&&!S.destroyed[e.bld]);
   const addAvoid=r=>{for(const e of en)u.avoid.push({x:e.x,y:e.y,r,bld:e.bld&&!outside(e)?e.bld:0,until:S.t+1800});};
   const stuck=()=>stuckAsk(u,en[0]);
-  if(!holding&&!stealth&&ratio>=2&&enMen<=4&&u.men>=5&&u.ammo>40&&!heavyW&&tgt){const b=tgt.bld,B=BN(b);
+  if(!holding&&!stealth&&!u.carry&&ratio>=2&&enMen<=4&&u.men>=5&&u.ammo>40&&!heavyW&&tgt){ /* a team carrying the charge does not go storming houses on its own */const b=tgt.bld,B=BN(b);
     u.st='assault';u.tb=b;u.tx=B.cx;u.ty=B.cy;u.pkey=null;u.autoAs=true;u.threats=[];
     u.method=S.marks.bied&&S.marks.bied[b]?(u.sap?'sapper':'wall'):(u.sap?'sapper':'door');say(u,ASSAULT_TXT(u,b),[bChip(b,'hos')],{urgent:true,known:'st',pid:b});return;}
   if((S.wd||[]).some(w=>w.uid===u.id&&w.ph==='cover'))return; // waiting for cover: hold and fire
@@ -2613,7 +2624,7 @@ function ftStep(u,en){u.ftT=S.t;
 // firing position and pins the enemy down; then the battered team breaks contact and goes back. A team with one man
 // left is evacuated: the helper comes, takes its wounded and brings them back. Then the helper returns to its task.
 function battered(u){const mx=u.max0||u.men+u.wounded;return u.men<=1||S.t-(u.contT||-1e9)<60&&(u.men<=mx/2||u.wounded>=u.men||(u.sup||0)>60);}
-function wdHelpers(u){return infs().filter(v=>v!==u&&v.men>1&&v.st!=='broken'&&v.men>=.6*(v.max0||v.men)&&v.ammo>40&&!(v.cont.length&&(v.sup||0)>40)&&!(S.wd||[]).some(w=>w.hid===v.id||w.uid===v.id)&&Math.hypot(v.x-u.x,v.y-u.y)<300)
+function wdHelpers(u){return infs().filter(v=>v!==u&&!v.carry&&v.men>1&&v.st!=='broken'&&v.men>=.6*(v.max0||v.men)&&v.ammo>40&&!(v.cont.length&&(v.sup||0)>40)&&!(S.wd||[]).some(w=>w.hid===v.id||w.uid===v.id)&&Math.hypot(v.x-u.x,v.y-u.y)<300)
   .sort((a,b)=>inCircle(a)-inCircle(b)||Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y));}
 const inCircle=v=>S.mission&&S.obj&&Math.hypot(v.x-S.obj.x,v.y-S.obj.y)<HOLD_R?1:0;
 const wdBack=u=>{const B=S.ourBase;if(!B)return{x:u.x,y:Math.min(MHm-20,u.y+250)};const dx=B.x-u.x,dy=B.y-u.y,d=Math.hypot(dx,dy)||1,r=Math.min(d,250);return{x:u.x+dx/d*r,y:u.y+dy/d*r};};

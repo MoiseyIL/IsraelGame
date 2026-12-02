@@ -15,7 +15,9 @@ function pickPlan(){const w=PLAN_W[S.nation]||PLAN_W.ru;let r=Math.random(),acc=
 // a building beside our likely route: the line from our start line to the objective, about half way
 function trapSite(from){const O=S.obj,B=from||S.ourBase;if(!B)return null;const px=B.x+(O.x-B.x)*.72,py=B.y+(O.y-B.y)*.72,dx=O.x-B.x,dy=O.y-B.y,l=Math.hypot(dx,dy)||1;
   let best=null;for(const b of BL){if(S.destroyed[b.n]||S.enemies.some(e=>!e.gone&&e.bld===b.n))continue;const d=Math.hypot(b.cx-px,b.cy-py);if(d>140)continue;
-    const off=Math.abs((b.cx-B.x)*dy-(b.cy-B.y)*dx)/l;if(off<18||off>70)continue;const sc=d+Math.abs(off-35);if(!best||sc<best.sc)best={b,sc};}
+    const off=Math.abs((b.cx-B.x)*dy-(b.cy-B.y)*dx)/l;if(off<18||off>70)continue;
+    if((b.cx-O.x)*(S.ourBase.x-O.x)+(b.cy-O.y)*(S.ourBase.y-O.y)<=0)continue; /* beyond the objective: nobody of ours comes that way */
+    const sc=d+Math.abs(off-35);if(!best||sc<best.sc)best={b,sc};}
   return best&&best.b;}
 function hpInit(A){const H=S.hp={plan:pickPlan(),t0:S.t,iso:{},hunts:0};const O=S.obj,T=tacOf();
   const pool=A.filter(e=>e.role!=='carrier'&&e.role!=='defuse');if(!pool.length){H.plan='none';return;}
@@ -37,7 +39,10 @@ function hunterCommand(A,free){const SP=new Set();if(!S.obj)return SP;const T=ta
     if(e.role==='ambush'){SP.add(e);
       // sprung long ago, or nobody came for 7 minutes: it becomes a hunter of whoever it fought, or moves its trap to the route we take now
       if(e.sprung&&S.t-e.sprung>120){e.role='hunt';e.huntU=e.cont[0]||e.sprungU;e.huntT=S.t;e.huntGo=0;}
-      else if(!e.sprung&&S.t-(e.ambT||(e.ambT=S.t))>420&&free(e)){const k=ekList(240).sort((a,b)=>b.t-a.t)[0];const site=trapSite(k);if(site&&site.n!==e.ambB){armyGoTo(e,site.cx,site.cy,'ambush');e.ambB=site.n;}e.ambT=S.t;}}
+      else if(!e.sprung&&S.t-(e.ambT||(e.ambT=S.t))>420&&free(e)){const k=ekList(240).sort((a,b)=>b.t-a.t)[0];
+        // we are already at the objective: nobody will walk into this trap any more, the group joins the fight
+        if(k&&Math.hypot(k.x-S.obj.x,k.y-S.obj.y)<200){e.role='';e.ambB=0;SP.delete(e);continue;}
+        const site=trapSite(k);if(site&&site.n!==e.ambB){armyGoTo(e,site.cx,site.cy,'ambush');e.ambB=site.n;}e.ambT=S.t;}}
     else if(e.role==='bait'){SP.add(e);if(e.cont.length&&!e.baitRun&&e.baitBack){e.baitRun=S.t;armyGoTo(e,e.baitBack.x,e.baitBack.y,'bait');}
       else if(e.baitRun&&S.t-e.baitRun>90&&free(e)){e.role='';}}
     else if(e.role==='post'){SP.add(e);if(S.t-(e.postT||0)>480&&!e.cont.length)e.role='';} // Claude's overwatch post: held for 8 minutes

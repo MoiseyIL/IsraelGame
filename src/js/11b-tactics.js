@@ -81,7 +81,7 @@ function ftStep(u,en){u.ftT=S.t;
 // firing position and pins the enemy down; then the battered team breaks contact and goes back. A team with one man
 // left is evacuated: the helper comes, takes its wounded and brings them back. Then the helper returns to its task.
 function battered(u){const mx=u.max0||u.men+u.wounded;return u.men<=1||S.t-(u.contT||-1e9)<60&&(u.men<=mx/2||u.wounded>=u.men||(u.sup||0)>60);}
-function wdHelpers(u){return infs().filter(v=>v!==u&&v.men>1&&v.st!=='broken'&&v.men>=.6*(v.max0||v.men)&&v.ammo>40&&!(v.cont.length&&(v.sup||0)>40)&&!(S.wd||[]).some(w=>w.hid===v.id||w.uid===v.id)&&Math.hypot(v.x-u.x,v.y-u.y)<300)
+function wdHelpers(u){return infs().filter(v=>v!==u&&!v.carry&&v.men>1&&v.st!=='broken'&&v.men>=.6*(v.max0||v.men)&&v.ammo>40&&!(v.cont.length&&(v.sup||0)>40)&&!(S.wd||[]).some(w=>w.hid===v.id||w.uid===v.id)&&Math.hypot(v.x-u.x,v.y-u.y)<300)
   .sort((a,b)=>inCircle(a)-inCircle(b)||Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y));}
 const inCircle=v=>S.mission&&S.obj&&Math.hypot(v.x-S.obj.x,v.y-S.obj.y)<HOLD_R?1:0;
 const wdBack=u=>{const B=S.ourBase;if(!B)return{x:u.x,y:Math.min(MHm-20,u.y+250)};const dx=B.x-u.x,dy=B.y-u.y,d=Math.hypot(dx,dy)||1,r=Math.min(d,250);return{x:u.x+dx/d*r,y:u.y+dy/d*r};};
