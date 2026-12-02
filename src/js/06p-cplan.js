@@ -40,10 +40,10 @@ function cplanApply(p){const A=S.enemies.filter(e=>e.kind==='army'),ids=new Set(
 function cplanSkip(){if(CPLAN.ctl)try{CPLAN.ctl.abort();}catch(e){}cplanFail('skipped');}
 // the "thinking" card over the map
 function cpOverlay(){let el=document.getElementById('cpOv');if(!el){el=document.createElement('div');el.id='cpOv';$('#mapwrap').appendChild(el);}
-  if(CPLAN.st!=='wait'){el.hidden=true;el.innerHTML='';return;}el.hidden=false;
-  el.innerHTML=`<b>${esc(T3('Командир противника — Claude','מפקד האויב — Claude','Enemy commander — Claude'))}</b><div>${esc(T3('Обдумывает замысел боя… Игра на паузе.','חושב על תוכנית הקרב… המשחק מושהה.','Thinking out the battle plan… The game is paused.'))} <span id="cpSec"></span></div><button id="cpSkip">${esc(T3('Играть без Claude','לשחק בלי Claude','Play without Claude'))}</button>`;
-  $('#cpSkip').onclick=cplanSkip;}
-function cplanTick(){if(CPLAN.st!=='wait')return;if(S.speed>0){S.speed=0;setSpeedUI();}const s=document.getElementById('cpSec');if(s)s.textContent=Math.round((performance.now()-CPLAN.t0)/1000)+' '+T3('с','ש׳','s');}
+  const we=OCP.st==='wait',they=CPLAN.st==='wait';if(!we&&!they){el.hidden=true;el.innerHTML='';return;}el.hidden=false;
+  el.innerHTML=`<b>${esc(we&&they?T3('Claude против Claude','Claude נגד Claude','Claude vs Claude'):we?T3('Наш командир — Claude','המפקד שלנו — Claude','Our commander — Claude'):T3('Командир противника — Claude','מפקד האויב — Claude','Enemy commander — Claude'))}</b><div>${esc(T3('Обдумывает замысел боя… Игра на паузе.','חושב על תוכנית הקרב… המשחק מושהה.','Thinking out the battle plan… The game is paused.'))} <span id="cpSec"></span></div><button id="cpSkip">${esc(T3('Играть без Claude','לשחק בלי Claude','Play without Claude'))}</button>`;
+  $('#cpSkip').onclick=()=>{if(CPLAN.st==='wait')cplanSkip();if(OCP.st==='wait')ocpSkip();};}
+function cplanTick(){const w=CPLAN.st==='wait'?CPLAN:OCP.st==='wait'?OCP:null;if(!w)return;if(S.speed>0){S.speed=0;setSpeedUI();}const s=document.getElementById('cpSec');if(s)s.textContent=Math.round((performance.now()-w.t0)/1000)+' '+T3('с','ש׳','s');}
 // what the debrief says about the enemy commander
 function cplanNote(){if(S.cmdr!=='claude')return'';if(S.cplan)return T3(`Командир противника — Claude. Его замысел: ${S.cplan.intent||'—'}`,`מפקד האויב — Claude. התוכנית שלו: ${S.cplan.intent||'—'}`,`Enemy commander — Claude. Its plan: ${S.cplan.intent||'—'}`);
   return T3(`Командир противника — ИИ игры (Claude ${CPLAN.why==='skipped'?'пропущен':'недоступен'}).`,`מפקד האויב — הבינה של המשחק (Claude ${CPLAN.why==='skipped'?'דולג':'לא זמין'}).`,`Enemy commander — the game's AI (Claude ${CPLAN.why==='skipped'?'skipped':'unavailable'}).`);}

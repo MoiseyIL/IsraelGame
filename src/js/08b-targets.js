@@ -27,7 +27,7 @@ function jrText(){const L=[];const mode=S.mission?T3('Миссия','משימה'
   for(const [t,f,x,e] of (S.jr||[]))L.push(`[${fmt(t)}] ${f}: ${x}${e?`  {${e}}`:''}`);
   // service data for analysing the game: where everyone really was at the moment of saving
   L.push('');L.push(T3('--- служебные данные (для разбора, в игре не видны) ---','--- נתונים טכניים (לניתוח, לא נראים במשחק) ---','--- service data (for analysis, not shown in the game) ---'));
-  if(S.mission)L.push(`enemy plan: ${S.hp?S.hp.plan:'-'}; hunts ${S.hp?S.hp.hunts:0}${S.cplan?'; claude: '+JSON.stringify(S.cplan):''}${S.siege?'; siege go '+(S.siege.go?fmt(S.siege.go):'-'):''}`);
+  if(S.mission)L.push(`enemy plan: ${S.hp?S.hp.plan:'-'}; hunts ${S.hp?S.hp.hunts:0}${S.cplan?'; claude: '+JSON.stringify(S.cplan):''}${S.ocp?'; ours claude: '+JSON.stringify(S.ocp):''}${S.siege?'; siege go '+(S.siege.go?fmt(S.siege.go):'-'):''}`);
   for(const u of infs())L.push(`${u.call}: ${cell(u.x,u.y)} (${Math.round(u.x)},${Math.round(u.y)}) ${u.st} ${u.men}/${u.wounded} ${T3('БК','תחמ׳','ammo')} ${Math.round(u.ammo)}%${u.inB?' bld '+u.inB:''}`);
   for(const e of S.enemies){const no=S.tg&&S.tg.by[e.id]?' #'+S.tg.by[e.id].no:'';L.push(`{${e.id}}${no} ${e.kind}${e.rt?'/'+e.rt:''} ${e.gone||e.men<=0?'×':''}${e.men}/${e.max||''} ${cell(e.x,e.y)} (${Math.round(e.x)},${Math.round(e.y)}) ${e.mode||''}${e.role?' '+e.role:''}${e.bld?' bld '+e.bld:''}${e.roof?' roof':''}${e.sprung?' ambush-sprung':''}`);}
   return L.join('\n');}
