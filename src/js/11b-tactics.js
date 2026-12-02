@@ -45,7 +45,7 @@ function findFirePos(u,en){const e0=en.reduce((a,e)=>!a||Math.hypot(e.x-u.x,e.y-
 const ftGoing=u=>u.resume&&['move','assault','cordon','search'].includes(u.resume.st);
 function ftAsk(u,en,ratio){if(critPending(u.id))return; /* one question at a time */u.ftPend=1;const e0=en[0],no=tgtNo(e0),n=en.reduce((s,e)=>s+e.men,0);
   const w=e0.bld&&!outside(e0)?T3(`в здании ${e0.bld}`,`במבנה ${e0.bld}`,`in building ${e0.bld}`):placeTxt(e0.x,e0.y);
-  const pick=(m,txt)=>()=>{u.ftPend=0;u.ftMode=m;u.ftT=S.t;chq(txt);u.decT=S.t+3;}; /* the team acts on its next decision, after the order is on the air */
+  const pick=(m,txt)=>()=>{u.ftPend=0;u.ftMode=m;u.ftT=S.t;u.ftW=u.wounded>=Math.max(2,u.men/2);u.ftLast={m,t:S.t};chq(txt);u.decT=S.t+3;}; /* the team acts on its next decision, after the order is on the air */
   critSay(u,T3(`Кобра-6, я ${u.call}! На пути противник: цель ${no}, ${w}, ${cnt(n)}. ${ratio>=.8?'Силы равны или наши больше':'Противник сильнее'}. Пробиваться, обходить или ждать? Приём.`,
       `צפע, כאן ${u.call}! אויב בדרך: מטרה ${no}, ${w}, ${cnt(n)}. ${ratio>=.8?'הכוחות שקולים או שאנחנו חזקים יותר':'האויב חזק יותר'}. לפרוץ, לעקוף או לחכות? עבור.`,
       `Cobra-6, this is ${u.call}! Enemy on our route: target ${no}, ${w}, ${cnt(n)}. ${ratio>=.8?'Forces even or in our favour':'The enemy is stronger'}. Fight through, go around or wait? Over.`),
@@ -56,8 +56,8 @@ function ftAsk(u,en,ratio){if(critPending(u.id))return; /* one question at a tim
 // "can't get around": the streets are under fire — the commander decides (default: hold on)
 function stuckAsk(u,e){if(u.stuckRep||critPending(u.id))return;u.stuckRep=1;u.ftMode=null;const back=wdBack(u);
   critSay(u,STUCK_TXT(u,e),critReq({key:'st'+u.id,def:1,valid:()=>u.men>1,btns:[
-    {t:T3('Пробиваться','לפרוץ','Fight through'),fn:()=>{chq(T3(`${u.call}, я Кобра-6. Пробиваться огнём и перебежками. Приём.`,`${u.call}, כאן צפע. לפרוץ באש ובדילוגים. עבור.`,`${u.call}, this is Cobra-6. Fight through by fire and movement. Over.`));u.ftMode='push';u.ftT=S.t;u.byp=0;u.stuckRep=0;}},
-    {t:T3('Держаться','להחזיק','Hold on'),fn:()=>{chq(T3(`${u.call}, я Кобра-6. Держаться. Приём.`,`${u.call}, כאן צפע. להחזיק מעמד. עבור.`,`${u.call}, this is Cobra-6. Hold on. Over.`));u.ftMode='wait';u.ftT=S.t;}},
+    {t:T3('Пробиваться','לפרוץ','Fight through'),fn:()=>{chq(T3(`${u.call}, я Кобра-6. Пробиваться огнём и перебежками. Приём.`,`${u.call}, כאן צפע. לפרוץ באש ובדילוגים. עבור.`,`${u.call}, this is Cobra-6. Fight through by fire and movement. Over.`));u.ftMode='push';u.ftT=S.t;u.ftW=u.wounded>=Math.max(2,u.men/2);u.byp=0;u.stuckRep=0;}},
+    {t:T3('Держаться','להחזיק','Hold on'),fn:()=>{chq(T3(`${u.call}, я Кобра-6. Держаться. Приём.`,`${u.call}, כאן צפע. להחזיק מעמד. עבור.`,`${u.call}, this is Cobra-6. Hold on. Over.`));u.ftMode='wait';u.ftT=S.t;u.ftW=u.wounded>=Math.max(2,u.men/2);}},
     {t:T3('Отойти','לסגת','Withdraw'),fn:()=>{chq(T3(`${u.call}, я Кобра-6. Отходить: ${placeTxt(back.x,back.y)}. Приём.`,`${u.call}, כאן צפע. לסגת: ${placeTxt(back.x,back.y)}. עבור.`,`${u.call}, this is Cobra-6. Withdraw: ${placeTxt(back.x,back.y)}. Over.`));orderExec(u,{kind:'retreat',x:back.x,y:back.y,fromCard:true});}}]}));}
 function ftBypass(u){const en=(u.threats||[]).map(E_).filter(e=>e&&e.men>0);u.avoid=u.avoid||[];
   // too close to slip away, or already tried twice: no detour exists

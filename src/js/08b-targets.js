@@ -22,6 +22,7 @@ function jrText(){const L=[];const mode=S.mission?T3('Миссия','משימה'
   L.push(`${mode} · ${T3('код','קוד','code')} ${S.city&&S.city.seed} · ${T3('застройка','בנייה','density')} ${S.city&&S.city.dens}${S.diff!=null?' · '+T3('сложность','קושי','difficulty')+' '+S.diff:''} · ${T3('время','שעה','time')} ${fmt(S.t)}${S.result?' · '+S.result:''}`);
   // who commanded the enemy (Claude's plan itself only after the battle)
   if(S.mission)L.push(S.cmdr==='claude'?(S.over?cplanNote():T3('Командир противника — Claude (замысел откроется после боя).','מפקד האויב — Claude (התוכנית תיחשף אחרי הקרב).','Enemy commander — Claude (the plan is revealed after the battle).')):T3('Командир противника — ИИ игры.','מפקד האויב — הבינה של המשחק.','Enemy commander — the game AI.'));
+  if(S.mission&&oaiLine())L.push(oaiLine());
   L.push('');
   for(const [t,f,x,e] of (S.jr||[]))L.push(`[${fmt(t)}] ${f}: ${x}${e?`  {${e}}`:''}`);
   // service data for analysing the game: where everyone really was at the moment of saving

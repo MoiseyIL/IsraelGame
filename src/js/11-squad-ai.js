@@ -22,7 +22,10 @@ function leaderDecide(u){
     u.method=S.marks.bied&&S.marks.bied[b]?(u.sap?'sapper':'wall'):(u.sap?'sapper':'door');say(u,ASSAULT_TXT(u,b),[bChip(b,'hos')],{urgent:true,known:'st',pid:b});return;}
   if((S.wd||[]).some(w=>w.uid===u.id&&w.ph==='cover'))return; // waiting for cover: hold and fire
   if(!holding&&!stealth&&!heavyW&&!lowAmmo&&ftGoing(u)&&(u.cont.length||S.t-(u.contT||0)<25)){if(u.ftMode&&S.t-(u.ftT||0)>180)u.ftMode=null;
+    if(!u.ftMode&&u.ftLast&&S.t-u.ftLast.t<180){u.ftMode=u.ftLast.m;u.ftT=u.ftLast.t;}
     if(!u.ftMode){if(!u.ftPend)ftAsk(u,en,ratio);return;}if(ftStep(u,en))return;}
+  // the commander said "fight through" or "hold on" on a card: that stands for 3 minutes even for a weak or battered team
+  if((u.ftMode==='push'||u.ftMode==='wait')&&S.t-(u.ftT||0)<180&&u.resume&&!lowAmmo&&(!heavyW||u.ftW)&&ftStep(u,en))return;
   const dug=u.inB||u.posOn||u.posCov||u.st==='incover'||u.wdHelp;
   if(ratio<(dug?.4:.8)||heavyW||stealth||lowAmmo){const why=heavyW?WHY_W:lowAmmo?WHY_AMMO:stealth?WHY_STEALTH:WHY_STRONG;
     if(holding||!u.resume){addAvoid(180);u.threats=[];const e0=en[0];const dx=u.x-e0.x,dy=u.y-e0.y,d=Math.hypot(dx,dy)||1;u.resume=null;u.ftMode=null;u.ftPend=0;u.st='move';u.tx=clamp(u.x+dx/d*120,0,MWm);u.ty=clamp(u.y+dy/d*120,0,MHm);u.pkey=null;if(S.t-(u.brkRep||-1e9)>=120){u.brkRep=S.t;say(u,WITHDRAW_TXT(u,why),[],{urgent:true,known:'st'});}u.cont=[];return;}
@@ -69,7 +72,7 @@ function posPick(x,y){const th=posThreat(x,y),hid=(px,py)=>!th||!los(px,py,th.x,
   return best||{x,y,k:'prone',cov:.6};}
 function posArrive(u){
   if(u.posOn===1){const p=posPick(u.x,u.y);u.posP=p;u.posOn=2;if(Math.hypot(p.x-u.x,p.y-u.y)>3){u.st='move';u.tx=p.x;u.ty=p.y;u.pkey=null;return true;}}
-  if(u.posOn!==2)return false;const p=u.posP;u.posOn=0;u.st='hold';u.resume=null;u.ftMode=null;u.ftPend=0;u.tx=u.x;u.ty=u.y;u.posCov=p.cov;delete S.marks.ord[u.id];
+  if(u.posOn!==2)return false;const p=u.posP;u.posOn=0;u.st='hold';u.resume=null;u.ftMode=null;u.ftPend=0;u.ftLast=null;u.tx=u.x;u.ty=u.y;u.posCov=p.cov;delete S.marks.ord[u.id];
   const th=posThreat(u.x,u.y),sec=th?T3(` Наблюдаем на ${DIRS_TO[dirIdx(th.x-u.x,th.y-u.y)]}.`,` מתצפתים ל${DIRS_TO[dirIdx(th.x-u.x,th.y-u.y)]}.`,` Watching ${DIRS_TO[dirIdx(th.x-u.x,th.y-u.y)]}.`):'';
   const inOrch=M.orch&&M.orch.some(o=>u.x>o.x0&&u.x<o.x1&&u.y>o.y0&&u.y<o.y1);
   const where=p.k==='cover'?(p.d?debAt(p.d)+' ':p.nat?(inOrch?T3('в саду, ','במטע, ','in the orchard, '):T3('в русле вади, ','בערוץ הוואדי, ','in the wadi bed, ')):T3('рядом с руинами, ','ליד ההריסות, ','by the ruins, ')):'';

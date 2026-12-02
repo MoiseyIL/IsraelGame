@@ -139,7 +139,7 @@ const ourMen=sel=>sel.reduce((s,t)=>s+(TUX(t).men||0),0);
 const ourPow=sel=>sel.reduce((s,t)=>s+chPower(t,null,true),0),enPow=o=>Math.round(enemyOrder(o).reduce((s,t)=>s+chPower(t,chTr(t,dlv(o).tr))*enGroupMen(o,t)/ENU[t].men,0));
 const enMen=o=>enemyOrder(o).reduce((s,t)=>s+enGroupMen(o,t),0);
 function newMissionState(o){const st=newState({seed:o.seed,diff:o.diff,dens:o.dens,sel:o.sel});
-  st.mission=true;st.nation=o.nation||'ru';st.side=o.side||'il';st.critPause=o.critPause!==false;st.cmdr=o.cmdr==='claude'?'claude':'ai';CPLAN={st:'off'};st.train=false;st.city.g=3;st.opName=['Миссия','משימה','Mission'];st.traps={};st.ieds=[];st.decoy=0;st.alarm=true;st.alarmT0=0;st.mob=true;st.mobK=0;
+  st.mission=true;st.nation=o.nation||'ru';st.side=o.side||'il';st.critPause=o.critPause!==false;st.cmdr=o.cmdr==='claude'?'claude':'ai';st.ourAI=OAI_ST[o.ourAI]?o.ourAI:'off';if(st.ourAI!=='off')st.critPause=false;CPLAN={st:'off'};st.train=false;st.city.g=3;st.opName=['Миссия','משימה','Mission'];st.traps={};st.ieds=[];st.decoy=0;st.alarm=true;st.alarmT0=0;st.mob=true;st.mobK=0;
   const O=nearFree(M.avx[0],M.avy[0])||[M.cx/NG|0,M.cy/NG|0];const ox=O[0]*NG+NG/2,oy=O[1]*NG+NG/2;st.obj={x:ox,y:oy};
   // both start lines at the same distance from the objective and out of town (a line of teams 200 m wide, two rows deep)
   const clear=(y,dir)=>[-130,-65,0,65,130].every(dx=>[0,40*dir,-30*dir].every(dy=>!inTown(ox+dx,y+dy)&&!blockOf(ox+dx,y+dy)));
@@ -215,7 +215,7 @@ function armyCommand(){if(CPLAN.st==='wait')return; /* Claude is still thinking 
     if(helper){const dx=u.x-e.x,dy=u.y-e.y,l=Math.hypot(dx,dy)||1,s=helper.id.charCodeAt(1)%2?1:-1;armyGoTo(helper,u.x-dy/l*110*s,u.y+dx/l*110*s,'flank');helper.flankT=S.t;e.flankCalled=S.t;}}
   for(const e of A)if(e.role==='flank'&&e.mode==='hold'&&S.t-(e.flankT||0)>150)e.role='overwatch';}
 // while the game is paused the enemy commander still makes one or two decisions (no movement): after 1 s and after 4 s of pause
-let PT=0,PTn=0;function pauseThink(rdt){PT+=rdt;if(PTn<2&&PT>=(PTn?4:1)){PTn++;armyCommand();}}
+let PT=0,PTn=0;function pauseThink(rdt){PT+=rdt;if(PTn<2&&PT>=(PTn?4:1)){PTn++;armyCommand();oaiTick();}}
 function pauseReset(){PT=0;PTn=0;}
 function armyTick(dt){const O=S.obj,U=infs(),T=tacOf();
   if(T.coWd&&!S.zaWd){const A=S.enemies.filter(e=>e.kind==='army'),now=A.reduce((n,e)=>n+(e.gone?0:e.men),0),all=A.reduce((n,e)=>n+e.max,0);
@@ -262,7 +262,7 @@ function ourPlantTick(dt){const O=S.obj;for(const u of infs()){if(u.afterMove&&u
     u.prog=(u.prog||0)+dt;if(u.prog<(u.sap?PLANT_SAP:PLANT_T))continue;u.prog=0;
     if(u.st==='plant'&&!S.charge.us){S.charge.us={tDet:S.t+DET_T,uid:u.id};u.st='hold';u.resume=null;u.autoAs=false;u.threats=[];u.tb=0;u.afterMove=null;say(u,T3(`Кобра-6, я ${u.call}. Заряд установлен. Подрыв в ${fmt(S.t+DET_T)}. Держим объект. Приём.`,`צפע, כאן ${u.call}. המטען הוצב. פיצוץ ב-${fmt(S.t+DET_T)}. מחזיקים ביעד. עבור.`,`Cobra-6, this is ${u.call}. Charge planted. Detonation at ${fmt(S.t+DET_T)}. Holding the objective. Over.`),[],{urgent:true,known:'st'});}
     else if(u.st==='defuse'&&S.charge.them){S.charge.them=null;u.st='hold';say(u,T3(`Кобра-6, я ${u.call}. Заряд противника обезврежен. Приём.`,`צפע, כאן ${u.call}. מטען האויב נוטרל. עבור.`,`Cobra-6, this is ${u.call}. Enemy charge defused. Over.`),[],{urgent:true,known:'st'});}else u.st='hold';}}
-function missionTick(dt){if(S.t>=S.aiT){S.aiT=S.t+8;armyCommand();}armyTick(dt);ourPlantTick(dt);
+function missionTick(dt){if(S.t>=S.aiT){S.aiT=S.t+8;armyCommand();}oaiTick();armyTick(dt);ourPlantTick(dt);
   if(S.charge.us&&S.t>=S.charge.us.tDet){S.mres='win';endGame('mwin');return;}
   if(S.charge.them&&S.t>=S.charge.them.tDet){S.mres='lose';endGame('mlose');return;}
   if(!alive().some(e=>e.kind==='army')){S.mres='win';endGame('mclear');}}
@@ -277,6 +277,7 @@ function missionDebrief(){const tot=S.enemies.filter(e=>e.kind==='army').reduce(
   $('#dStat').innerHTML='';rows.forEach(([a,b])=>{const x=document.createElement('span');x.textContent=a;const y=document.createElement('b');y.textContent=b;$('#dStat').append(x,y);});
   $('#dNote').textContent=T3(`Силы противника: ${S.enOrder.map(t=>L2(ENU[t].n)).join(', ')}.`,`כוחות האויב: ${S.enOrder.map(t=>L2(ENU[t].n)).join(', ')}.`,`Enemy forces: ${S.enOrder.map(t=>L2(ENU[t].n)).join(', ')}.`);
   {const cn=cplanNote();if(cn)$('#dNote').textContent+=' '+cn;}
+  {const on=oaiLine();if(on)$('#dNote').textContent+=' '+on;}
   $('#debrief').hidden=false;$('#bEnd').hidden=true;}
 function missionStartRadio(){const O=S.obj;hq(T3(`Всем станциям сети «Кобра», я Кобра-6. Миссия — начало. Задача: установить заряд на объекте в квадрате ${cell(O.x,O.y)} и удержать до подрыва. Противник идёт с севера с той же задачей. Приём.`,`כל התחנות ברשת «צפע», כאן צפע. המשימה מתחילה. המטרה: להציב מטען ביעד במשבצת ${cell(O.x,O.y)} ולהחזיק עד הפיצוץ. האויב מגיע מצפון עם אותה משימה. עבור.`,`All stations on the Cobra net, this is Cobra-6. Mission begins. Task: plant a charge at the objective in grid ${cell(O.x,O.y)} and hold it until detonation. The enemy is coming from the north with the same task. Over.`));
   infs().forEach(u=>say(u,T3(`Кобра-6, я ${u.call}. На исходной, к выдвижению готов. Приём.`,`צפע, כאן ${u.call}. בנקודת היציאה, מוכן לתנועה. עבור.`,`Cobra-6, this is ${u.call}. At the start line, ready to move. Over.`),[posChip(u)],{known:'full'}));
@@ -310,6 +311,7 @@ function showMission(){const sel=MS.sel,h=[];const ord=enemyOrder(MS);
   h.push(`<div class="trow"><span>${T3('Противник','אויב','Opponent')}</span><span class="seg2">${NATIONS.map(([k,n,ok])=>`<button data-nat="${k}"${MS.nation===k?' class="on"':''}${ok&&!(k===MS.side)?'':' disabled'}>${esc(L2(n))}</button>`).join('')}</span></div>`);
   h.push(`<div class="trow"><span>${T3('Сложность','קושי','Difficulty')}</span><span class="seg2">${DIFF.map((d,i)=>`<button data-md="${i}"${MS.diff===i?' class="on"':''}>${L2(d)}</button>`).join('')}</span></div>`);
   h.push(`<div class="trow"><span>${T3('Командир противника','מפקד האויב','Enemy commander')}</span><span class="seg2">${[['ai',T3('ИИ игры','הבינה של המשחק',"Game AI")],['claude','Claude']].map(([v,n])=>`<button data-cmd="${v}"${(MS.cmdr||'ai')===v?' class="on"':''}>${n}</button>`).join('')}</span></div>`+((MS.cmdr==='claude')?`<p class="meta">${T3('Claude продумывает замысел противника при старте миссии: только в артефакте на claude.ai, при первом разе спросит разрешение и расходует ваш лимит Claude. Пока он думает (до минуты), игра на паузе. Если Claude недоступен — играет ИИ игры. Замысел откроется в итогах боя.','Claude מתכנן את תוכנית האויב בתחילת המשימה: רק בארטיפקט ב־claude.ai, בפעם הראשונה יבקש אישור ומשתמש במכסת Claude שלכם. בזמן שהוא חושב (עד דקה) המשחק מושהה. אם Claude לא זמין — משחקת הבינה של המשחק. התוכנית תיחשף בסיכום.','Claude works out the enemy plan when the mission starts: only in the artifact on claude.ai; the first time it asks permission, and it uses your Claude allowance. While it thinks (up to a minute) the game is paused. If Claude is unavailable, the game AI plays. The plan is revealed in the debrief.')}</p>`:''));
+  h.push(`<div class="trow"><span>${T3('Командир нашей стороны','מפקד הצד שלנו','Our commander')}</span><span class="seg2">${[['off',T3('Я','אני','Me')],...Object.keys(OAI_N).map(k=>[k,T3('ИИ: ','בינה: ','AI: ')+L2(OAI_N[k])])].map(([v,n])=>`<button data-oai="${v}"${(MS.ourAI||'off')===v?' class="on"':''}>${n}</button>`).join('')}</span></div>`+(OAI_ST[MS.ourAI]?`<p class="meta">${T3('За нас воюет ИИ игры: сам отдаёт приказы и отвечает на красные карточки, каждое решение с причиной пишет в журнал («ИИ: …»). Вы смотрите и можете вмешаться. Лог боя сохраняется сам — для разбора поведения противника.','הבינה של המשחק נלחמת בשבילנו: נותנת פקודות בעצמה ועונה על הכרטיסים האדומים, כל החלטה נרשמת ביומן עם הסיבה («בינה: …»). אתם צופים ויכולים להתערב. יומן הקרב נשמר מעצמו — לניתוח התנהגות האויב.','The game AI fights for us: it gives the orders and answers the red cards itself, and writes every decision with its reason to the journal ("AI: ..."). You watch and can step in. The battle log saves itself — for studying the enemy\'s behaviour.')}</p>`:''));
   h.push(`<div class="trow"><span>${T3('Пауза на запросах','השהיה בבקשות','Pause on requests')}</span><span class="seg2">${[[1,T3('Вкл','פועל','On')],[0,T3('Выкл','כבוי','Off')]].map(([v,n])=>`<button data-cpz="${v}"${(MS.critPause!==false)===!!v?' class="on"':''}>${n}</button>`).join('')}</span></div>`);
   h.push(`<div class="trow"><span>${T3('Застройка','בנייה','Density')}</span><span class="seg2">${Object.keys(DENS).map(k=>`<button data-mdn="${k}"${MS.dens===k?' class="on"':''}>${L2(DENS[k])}</button>`).join('')}</span></div>`);
   if(!M.classic)h.push(`<div class="tprev"><img id="tPrev" alt=""><div><b>${T3('Местность','שטח','Terrain')}:</b> ${esc(L2(TOWNL[M.type]))}<br><small>${T3('объект — в центре, мы — с юга, противник — с севера','היעד במרכז, אנחנו מדרום, האויב מצפון','objective in the center, we come from the south, the enemy from the north')}</small></div></div>`);
@@ -340,6 +342,7 @@ function showMission(){const sel=MS.sel,h=[];const ord=enemyOrder(MS);
   d.querySelectorAll('[data-nat]').forEach(b=>b.onclick=()=>{if(b.disabled||MS.nation===b.dataset.nat)return;MS.nation=b.dataset.nat;ch(false);});
   d.querySelectorAll('[data-mdn]').forEach(b=>b.onclick=()=>{MS.dens=b.dataset.mdn;ch(true);});
   d.querySelectorAll('[data-cpz]').forEach(b=>b.onclick=()=>{MS.critPause=b.dataset.cpz==='1';ch(false);});
+  d.querySelectorAll('[data-oai]').forEach(b=>b.onclick=()=>{MS.ourAI=b.dataset.oai;ch(false);});
   d.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{MS.cmdr=b.dataset.cmd;ch(false);});
   // another side: its own units; Ukraine does not fight Ukraine
   d.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{const v=b.dataset.side;if(MS.side===v)return;MS.side=v;MS.sel=v==='ua'?['ua_kord','ua_sso','ua_mech','ua_eng']:['ym','eg','gol','yh'];if(MS.nation===v)MS.nation='ru';ch(false);});
